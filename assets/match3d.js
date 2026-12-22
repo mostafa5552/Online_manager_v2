@@ -1,0 +1,194 @@
+/* ملعب 3D بمكتبة three.js — بيرسم نفس حركة اللاعيبة والكورة بتاعة محرك الماتش (الرسم بس اللي اتغير) */
+(function () {
+  const PW = 68, PL = 105;                       // مقاس الملعب بالمتر
+  const luma = c => { const x = parseInt(c.slice(1, 3), 16), y = parseInt(c.slice(3, 5), 16), z = parseInt(c.slice(5, 7), 16); return .3 * x + .59 * y + .11 * z; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  class Match3D {
+    constructor(W, H, F, seed) {
+      const T = window.THREE; this.T = T; this.W = W; this.H = H; this.F = F;
+      this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H;
+      const r = this.r = new T.WebGLRenderer({canvas:this.canvas, antialias:true, preserveDrawingBuffer:true});
+      r.setPixelRatio(1); r.setSize(W, H, false);
+      const sc = this.scene = new T.Scene();
+      this.cam = new T.PerspectiveCamera(52, W / H, .5, 400);
+      this.cam.position.set(0, 40, 30); this.look = new T.Vector3(0, 0, 0); this.camPos = new T.Vector3(0, 40, 30);
+      // وقت اليوم والطقس حسب رقم الماتش
+      const mode = seed % 6 < 2 ? 'day' : seed % 6 < 4 ? 'dusk' : 'night', rain = seed % 3 === 0;
+      const sky = {day:0x8fc4ff, dusk:0xe9906a, night:0x050a1c}[mode];
+      sc.background = new T.Color(sky); sc.fog = new T.Fog(sky, 90, 230);
+      const hemi = new T.HemisphereLight(mode === 'night' ? 0x8fa8ff : 0xffffff, 0x2d5a34, mode === 'night' ? .55 : mode === 'dusk' ? .75 : .95); sc.add(hemi);
+      const sun = new T.DirectionalLight(mode === 'dusk' ? 0xffc48a : 0xffffff, mode === 'night' ? .55 : .85); sun.position.set(-30, 60, 25); sc.add(sun);
+      this.mode = mode; this.rain = rain;
+      this.buildPitch(); this.buildStadium(mode); this.buildGoals();
+      if (rain) this.buildRain();
+      this.ball = this.buildBall(); sc.add(this.ball.g);
+      this.kitKey = ''; this.figs = new Map(); this.numTex = new Map(); this.phase = 0;
+    }
+    // ---------- الملعب ----------
+    buildPitch() {
+      const T = this.T, c = document.createElement('canvas'); c.width = 800; c.height = 1170; const g = c.getContext('2d'), k = 10;
+      const X = m => (m + 40) * k, Z = m => (m + 58.5) * k;
+      g.fillStyle = '#2f7a3c'; g.fillRect(0, 0, 800, 1170);
+      for (let i = 0; i < 14; i++) { g.fillStyle = i % 2 ? '#2b7137' : '#33843f'; g.fillRect(X(-PW / 2), Z(-PL / 2 + i * PL / 14), PW * k, PL / 14 * k + 1); }
+      g.strokeStyle = '#fff'; g.lineWidth = 2.6; g.globalAlpha = .92;
+      g.strokeRect(X(-PW / 2), Z(-PL / 2), PW * k, PL * k);
+      g.beginPath(); g.moveTo(X(-PW / 2), Z(0)); g.lineTo(X(PW / 2), Z(0)); g.stroke();
+      g.beginPath(); g.arc(X(0), Z(0), 9.15 * k, 0, 7); g.stroke(); g.beginPath(); g.arc(X(0), Z(0), 3, 0, 7); g.fillStyle = '#fff'; g.fill();
+      for (const d of [-1, 1]) {
+        const gl = d * PL / 2;
+        g.strokeRect(X(-20.16), Z(d < 0 ? gl : gl - 16.5), 40.32 * k, 16.5 * k);
+        g.strokeRect(X(-9.16), Z(d < 0 ? gl : gl - 5.5), 18.32 * k, 5.5 * k);
+        g.beginPath(); g.arc(X(0), Z(gl - d * 11), 3, 0, 7); g.fill();
+        g.beginPath(); g.arc(X(0), Z(gl - d * 11), 9.15 * k, d < 0 ? 0.64 : Math.PI + 0.64, d < 0 ? Math.PI - 0.64 : 2 * Math.PI - 0.64); g.stroke();
+      }
+      const tex = new T.CanvasTexture(c);
+      const m = new T.Mesh(new T.PlaneGeometry(80, 117), new T.MeshLambertMaterial({map:tex}));
+      m.rotation.x = -Math.PI / 2; this.scene.add(m);
+      const ground = new T.Mesh(new T.PlaneGeometry(400, 400), new T.MeshLambertMaterial({color:0x1d3f25})); ground.rotation.x = -Math.PI / 2; ground.position.y = -.05; this.scene.add(ground);
+    }
+    buildStadium(mode) {
+      const T = this.T, c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+      g.fillStyle = '#1a1414'; g.fillRect(0, 0, 256, 64);
+      const cols = ['#c8102e', '#f2f2f2', '#d4af37', '#2a2a2a', '#8a1c25', '#e6d8a8'];
+      for (let i = 0; i < 1100; i++) { g.fillStyle = cols[(Math.random() * cols.length) | 0]; g.fillRect(Math.random() * 256, Math.random() * 64, 3, 3); }
+      const tex = new T.CanvasTexture(c); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(6, 1);
+      const mat = new T.MeshLambertMaterial({map:tex});
+      const sides = [[0, -PL / 2 - 9, 0, PW + 40, 0], [0, PL / 2 + 9, Math.PI, PW + 40, 0], [-PW / 2 - 9, 0, Math.PI / 2, PL + 20, 0], [PW / 2 + 9, 0, -Math.PI / 2, PL + 20, 0]];
+      for (const [x, z, ry, len] of sides) {
+        const m = new T.Mesh(new T.PlaneGeometry(len, 20), mat);
+        m.position.set(x, 9, z); m.rotation.y = ry; m.rotation.x = -.55; this.scene.add(m);   // مدرج مائل
+        const wall = new T.Mesh(new T.BoxGeometry(len, 1.2, .4), new T.MeshLambertMaterial({color:0x2a2020})); wall.position.set(x * .985, .6, z * .985); wall.rotation.y = ry; this.scene.add(wall);
+      }
+      // كشافات
+      for (const [x, z] of [[-PW / 2 - 12, -PL / 2 - 12], [PW / 2 + 12, -PL / 2 - 12], [-PW / 2 - 12, PL / 2 + 12], [PW / 2 + 12, PL / 2 + 12]]) {
+        const pole = new T.Mesh(new T.CylinderGeometry(.4, .6, 32, 6), new T.MeshLambertMaterial({color:0x555555})); pole.position.set(x, 16, z); this.scene.add(pole);
+        const lamp = new T.Mesh(new T.BoxGeometry(5, 2.5, 1), new T.MeshBasicMaterial({color: mode === 'day' ? 0xdddddd : 0xfff3c0})); lamp.position.set(x, 32, z); lamp.lookAt(0, 0, 0); this.scene.add(lamp);
+      }
+    }
+    buildGoals() {
+      const T = this.T, white = new T.MeshLambertMaterial({color:0xffffff}), net = new T.MeshBasicMaterial({color:0xffffff, wireframe:true, transparent:true, opacity:.35});
+      for (const d of [-1, 1]) {
+        const z = d * PL / 2, gp = new T.Group();
+        for (const x of [-3.66, 3.66]) { const p = new T.Mesh(new T.CylinderGeometry(.06, .06, 2.44, 8), white); p.position.set(x, 1.22, 0); gp.add(p); }
+        const bar = new T.Mesh(new T.CylinderGeometry(.06, .06, 7.32, 8), white); bar.rotation.z = Math.PI / 2; bar.position.set(0, 2.44, 0); gp.add(bar);
+        const back = new T.Mesh(new T.BoxGeometry(7.32, 2.44, 2.2, 10, 5, 4), net); back.position.set(0, 1.22, d * 1.1); gp.add(back);
+        gp.position.z = z; this.scene.add(gp);
+      }
+    }
+    buildRain() {
+      const T = this.T, n = 1400, a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { a[i * 3] = (Math.random() - .5) * 90; a[i * 3 + 1] = Math.random() * 40; a[i * 3 + 2] = (Math.random() - .5) * 130; }
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(a, 3));
+      this.rainPts = new T.Points(geo, new T.PointsMaterial({color:0xbfd4ff, size:.16, transparent:true, opacity:.7})); this.scene.add(this.rainPts);
+    }
+    buildBall() {
+      const T = this.T, c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#111';
+      for (const [x, y] of [[10, 10], [42, 12], [26, 32], [54, 40], [12, 50], [34, 56]]) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
+      const grp = new T.Group(), mesh = new T.Mesh(new T.SphereGeometry(.22, 14, 12), new T.MeshLambertMaterial({map:new T.CanvasTexture(c)}));
+      const shadow = new T.Mesh(new T.CircleGeometry(.28, 12), new T.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.35})); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .02;
+      this.scene.add(shadow); grp.add(mesh); return {g:grp, mesh, shadow};
+    }
+    // ---------- اللاعب ----------
+    numTexture(n, dark) {
+      const key = n + (dark ? 'd' : 'l');
+      if (!this.numTex.has(key)) { const T = this.T, c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.font = 'bold 46px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = dark ? '#111' : '#fff'; g.fillText(n, 32, 34); this.numTex.set(key, new T.CanvasTexture(c)); }
+      return this.numTex.get(key);
+    }
+    makeFigure(p) {
+      const T = this.T, home = p.s === 'h', gk = p.gk;
+      const kit = (this.kits || window.kitsFor({}))[p.s], hx = c => parseInt(c.slice(1), 16);
+      const shirt = gk ? (home ? 0x10b981 : 0xec4899) : hx(kit.shirt), shorts = gk ? 0x222222 : hx(kit.shorts), socks = hx(kit.socks);
+      if (!this.kitTex) this.kitTex = {};
+      const kk = p.s + JSON.stringify(kit); let shirtMat = null;
+      if (!gk) { if (!this.kitTex[kk]) { const c = document.createElement('canvas'); c.width = c.height = 128; drawKitPattern(c.getContext('2d'), 128, 128, kit); this.kitTex[kk] = new T.CanvasTexture(c); } shirtMat = new T.MeshLambertMaterial({map:this.kitTex[kk]}); }
+      const skinTones = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0x5c3a1e], skin = skinTones[Math.floor(p.seed * 7) % 5], hair = [0x111111, 0x2b1a0e, 0x5a3a1a, 0x111111][Math.floor(p.seed * 3) % 4];
+      const mat = c => new T.MeshLambertMaterial({color:c}), g = new T.Group(), body = new T.Group(); g.add(body);
+      const torso = new T.Mesh(new T.CylinderGeometry(.24, .19, .62, 14), shirtMat || mat(shirt)); torso.position.y = 1.2; body.add(torso);
+      const hips = new T.Mesh(new T.CylinderGeometry(.2, .21, .26, 10), mat(shorts)); hips.position.y = .86; body.add(hips);
+      const head = new T.Mesh(new T.SphereGeometry(.125, 12, 10), mat(skin)); head.position.y = 1.67; body.add(head);
+      const cap = new T.Mesh(new T.SphereGeometry(.13, 12, 8, 0, Math.PI * 2, 0, Math.PI * .55), mat(hair)); cap.position.y = 1.69; body.add(cap);
+      const neck = new T.Mesh(new T.CylinderGeometry(.05, .06, .1, 6), mat(skin)); neck.position.y = 1.56; body.add(neck);
+      const arm = x => { const a = new T.Group(); a.position.set(x, 1.45, 0); const upper = new T.Mesh(new T.CylinderGeometry(.055, .05, .58, 6), mat(gk ? shirt : shirt)); upper.position.y = -.29; a.add(upper); const hand = new T.Mesh(new T.SphereGeometry(.06, 6, 6), mat(gk ? 0xffd400 : skin)); hand.position.y = -.6; a.add(hand); body.add(a); return a; };
+      const leg = x => { const l = new T.Group(); l.position.set(x, .8, 0); const th = new T.Mesh(new T.CylinderGeometry(.095, .08, .42, 8), mat(shorts)); th.position.y = -.2; l.add(th); const sh = new T.Mesh(new T.CylinderGeometry(.065, .055, .44, 8), mat(socks)); sh.position.y = -.6; l.add(sh); const boot = new T.Mesh(new T.BoxGeometry(.11, .07, .26), mat(0x111111)); boot.position.set(0, -.84, .05); l.add(boot); body.add(l); return l; };
+      const parts = {body, armL:arm(-.3), armR:arm(.3), legL:leg(-.11), legR:leg(.11)};
+      const num = new T.Mesh(new T.PlaneGeometry(.3, .3), new T.MeshBasicMaterial({map:this.numTexture(p.num, !gk && luma(kit.shirt) > 150), transparent:true})); num.position.set(0, 1.22, -.2); num.rotation.y = Math.PI; body.add(num);
+      const shadow = new T.Mesh(new T.CircleGeometry(.42, 12), new T.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.32})); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .02; g.add(shadow);
+      const ring = new T.Mesh(new T.RingGeometry(.5, .62, 20), new T.MeshBasicMaterial({color:0x22f5d4, transparent:true, opacity:.9, side:T.DoubleSide})); ring.rotation.x = -Math.PI / 2; ring.position.y = .04; ring.visible = false; g.add(ring);
+      this.scene.add(g); return {g, ...parts, ring, ph:p.seed * 6, yaw:p.s === 'h' ? 0 : Math.PI, num:p.num, kit:this.kitKey};
+    }
+    // ---------- كل فريم ----------
+    render(M, ts, dt, F) {
+      const T = this.T, P = M.P, k = PW / F.w, kz = PL / F.h, cx = F.x + F.w / 2, cz = F.y + F.h / 2;
+      const wx = x => (x - cx) * k, wz = y => (y - cz) * kz;
+      // مسح اللي خرج
+      for (const [key, f] of this.figs) if (!P.has(key)) { this.scene.remove(f.g); this.figs.delete(key); }
+      for (const [key, p] of P) {
+        let f = this.figs.get(key); if (!f || f.num !== p.num || f.kit !== this.kitKey) { if (f) this.scene.remove(f.g); f = this.makeFigure(p); this.figs.set(key, f); }
+        const sp = Math.hypot(p.vx, p.vy) * k, tx = wx(p.x), tz = wz(p.y);
+        f.g.position.set(tx, 0, tz);
+        // الاتجاه: ناحية الحركة، أو ناحية الكورة لو واقف
+        const bx = wx(M.ball.x), bz = wz(M.ball.y);
+        const want = sp > .6 ? Math.atan2(p.vx * k, p.vy * kz) : Math.atan2(bx - tx, bz - tz);
+        let d = want - f.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); f.yaw += d * Math.min(1, dt * 7); f.g.rotation.y = f.yaw;
+        f.ph += sp * dt * 2.3;
+        const amp = Math.min(.95, sp / 5.5), sw = Math.sin(f.ph) * amp;
+        f.legL.rotation.x = sw; f.legR.rotation.x = -sw; f.armL.rotation.x = -sw * .8; f.armR.rotation.x = sw * .8;
+        f.body.rotation.x = Math.min(.18, sp / 40); f.body.position.y = Math.abs(Math.cos(f.ph)) * .035 * Math.min(1, sp / 3);
+        f.body.rotation.z = 0;
+        if (p.gk && p.dive > 0) {                                   // ارتماء الحارس
+          const side = Math.sign((p.diveTo?.x ?? p.x) - p.x) || 1;
+          f.body.rotation.z = -side * 1.25; f.body.position.y = .35; f.armL.rotation.x = f.armR.rotation.x = Math.PI; f.legL.rotation.x = f.legR.rotation.x = 0;
+        }
+        if (M.script?.tackler === p) { f.body.rotation.x = .9; f.body.position.y = .2; f.legL.rotation.x = -1.3; }   // زحلقة
+        f.ring.visible = p === M.owner; if (f.ring.visible) f.ring.rotation.z += dt;
+      }
+      // الكورة
+      const b = M.ball, h = .22 + b.z * .06;
+      this.ball.g.position.set(wx(b.x), h, wz(b.y));
+      const fl = M.flight; const spd = fl ? 9 : M.owner ? Math.hypot(M.owner.vx, M.owner.vy) * k : 0;
+      this.ball.mesh.rotation.x += spd * dt * 2.5; this.ball.mesh.rotation.z += spd * dt * .6;
+      this.ball.shadow.position.set(wx(b.x) + h * .3, .03, wz(b.y)); this.ball.shadow.scale.setScalar(Math.max(.5, 1.3 - h * .12));
+      // الكاميرا
+      const tgt = this.look, bxw = wx(b.x), bzw = wz(b.y);
+      tgt.x += (bxw * .55 - tgt.x) * Math.min(1, dt * 2.2); tgt.z += (bzw - tgt.z) * Math.min(1, dt * 2.2);
+      const camWant = {x:tgt.x * .8, y:34, z:tgt.z + 30};
+      this.camPos.x += (camWant.x - this.camPos.x) * Math.min(1, dt * 2); this.camPos.z += (camWant.z - this.camPos.z) * Math.min(1, dt * 2); this.camPos.y = camWant.y;
+      this.cam.position.copy(this.camPos); this.cam.lookAt(tgt.x, 0, tgt.z - 6);
+      if (this.rainPts) { const a = this.rainPts.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * 28; if (y < 0) y += 40; a.setY(i, y); } a.needsUpdate = true; }
+      this.r.render(this.scene, this.cam);
+    }
+    dispose() { try { this.r.dispose(); this.r.forceContextLoss?.(); } catch (e) {} }
+  }
+  // ---------- زي الفريق: ألوان ونقوش ----------
+  const DEF = {h:{shirt:'#c8102e', shirt2:'#ffffff', shorts:'#ffffff', socks:'#c8102e', pattern:'plain'}, a:{shirt:'#f2f2f2', shirt2:'#222222', shorts:'#1a1a1a', socks:'#f2f2f2', pattern:'plain'}};
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const cdist = (a, b) => { const x = rgb(a), y = rgb(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+  window.PATTERNS = {plain:'سادة', stripes:'خطوط طولية', hoops:'خطوط عرضية', halves:'نصفين', sash:'شريط مائل', checks:'مربعات', pinstripe:'خطوط رفيعة'};
+  window.kitsFor = d => {
+    const k = {h:{...DEF.h, ...(d.hk || {})}, a:{...DEF.a, ...(d.ak || {})}};
+    if (cdist(k.h.shirt, k.a.shirt) < 110) {                       // تشابه الألوان: الضيف يلبس اللون التاني
+      const alt = cdist(k.h.shirt, k.a.shirt2) >= 110 ? k.a.shirt2 : cdist(k.h.shirt, '#f2f2f2') >= 110 ? '#f2f2f2' : '#111111';
+      k.a = {...k.a, shirt:alt, shirt2:k.a.shirt, pattern:'plain'};
+    }
+    return k;
+  };
+  window.drawKitPattern = (g, w, h, k) => {
+    g.fillStyle = k.shirt; g.fillRect(0, 0, w, h); g.fillStyle = k.shirt2;
+    switch (k.pattern) {
+      case 'stripes': for (let i = 0; i < 8; i += 2) g.fillRect(i * w / 8, 0, w / 8, h); break;
+      case 'pinstripe': for (let i = 0; i < 16; i++) g.fillRect(i * w / 16 + w / 40, 0, w / 60, h); break;
+      case 'hoops': for (let i = 0; i < 6; i += 2) g.fillRect(0, i * h / 6, w, h / 6); break;
+      case 'halves': g.fillRect(0, 0, w / 2, h); break;
+      case 'sash': g.save(); g.translate(w / 2, h / 2); g.rotate(-.7); g.fillRect(-w, -h / 8, w * 2, h / 4); g.restore(); break;
+      case 'checks': for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) if ((x + y) % 2) g.fillRect(x * w / 6, y * h / 6, w / 6, h / 6); break;
+    }
+  };
+  window.Match3D = Match3D;
+  // تحميل three.js: الأول من assets (شغال أوفلاين)، وبعدين من الإنترنت
+  window.loadThree = () => window.THREE ? Promise.resolve(true) : new Promise(res => {
+    const add = src => { const s = document.createElement('script'); s.src = src; s.onload = () => res(!!window.THREE); s.onerror = () => { s.remove(); next(); }; document.head.appendChild(s); };
+    const urls = ['assets/three.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js']; let i = 0;
+    const next = () => i < urls.length ? add(urls[i++]) : res(false); next();
+  });
+})();
