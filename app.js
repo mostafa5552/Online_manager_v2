@@ -149,7 +149,7 @@ const PAGES = {
   },
   squad() {
     const used = S.team.custom_used || 0;
-    return `<button class="gold" data-act="createPlayer" ${used >= 5 ? 'disabled' : ''}>➕ اصنع لاعب (${used}/5)</button><h2>لاعيبتك (${S.squad.length}/25)</h2><p class="mut">التمرينة بـ 2,500$: بتزود الطاقة 25 ومعاها ميزة التدريب لمدة 15 ماتش.</p><div class="card scroll"><table>
+    return `<button class="gold" data-act="createPlayer" ${used >= 20 ? 'disabled' : ''}>➕ اصنع لاعب (${used}/20)</button><h2>لاعيبتك (${S.squad.length}/25)</h2><p class="mut">التمرينة بـ 2,500$: بتزود الطاقة 25 ومعاها ميزة التدريب لمدة 15 ماتش.</p><div class="card scroll"><table>
     <tr><th>اللاعب</th><th>المركز</th><th>التقييم</th><th>السن</th><th>الطاقة</th><th>أهداف/صناعة</th><th>الحالة</th><th>التدريب</th><th></th></tr>
     ${S.squad.map(p => `<tr><td>${esc(p.name)}</td><td>${POS[p.pos]}</td><td><span class="ovr ${p.rating >= 90 ? 'star' : ''}">${p.rating}</span></td><td>${p.age}</td>
       <td><span class="bar"><i style="width:${p.energy}%"></i></span> ${p.energy}</td><td>${p.goals}/${p.assists}</td>
