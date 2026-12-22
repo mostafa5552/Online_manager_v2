@@ -8,7 +8,12 @@ const money = n => '$' + Number(n || 0).toLocaleString('en-US');
 const fmtTime = d => new Date(d).toLocaleString('ar-EG', {timeZone:'Africa/Cairo', weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'});
 const POS = {GK:'حارس',CB:'مدافع',LB:'ظهير أيسر',RB:'ظهير أيمن',CDM:'ارتكاز',CM:'وسط',CAM:'صانع ألعاب',RW:'جناح أيمن',LW:'جناح أيسر',ST:'مهاجم'};
 const TRAIN = {speed:'سرعة', shooting:'تسديد', defense:'دفاع', keeping:'حراسة'};
-const TACTICS = {balanced:'متوازن', attack:'هجومي', defend:'دفاعي', press:'ضغط عالي'};
+const TACTICS = {balanced:'متوازن', attack:'هجومي', defend:'دفاعي', press:'ضغط عالي', counter:'هجمات مرتدة', possession:'استحواذ'};
+const SKO = {speed:'السرعة', physical:'البدنية', passing:'التمرير', defense:'الدفاع', shooting:'التسديد', skill:'المهارة', pos:'التمركز'};
+const SKG = {feet:'القدمين', dive:'الارتماء', speed:'السرعة', physical:'البدنية', long:'الكرات البعيدة', pos:'التمركز'};
+const skillsOf = p => p.pos === 'GK' ? SKG : SKO;
+const tOf = m => m * MPS + (m > 45 ? 50 : 0);
+const minOf = t => t <= 45 * MPS ? Math.floor(t / MPS) : t < 45 * MPS + 50 ? 45 : 45 + Math.floor((t - 45 * MPS - 50) / MPS);
 const SHAPES = {
   '4-3-3':[['GK',.06,.5],['LB',.24,.12],['CB',.19,.37],['CB',.19,.63],['RB',.24,.88],['CM',.47,.26],['CDM',.37,.5],['CM',.47,.74],['LW',.73,.15],['ST',.8,.5],['RW',.73,.85]],
   '4-4-2':[['GK',.06,.5],['LB',.24,.12],['CB',.19,.37],['CB',.19,.63],['RB',.24,.88],['LW',.5,.12],['CM',.45,.38],['CM',.45,.62],['RW',.5,.88],['ST',.76,.37],['ST',.76,.63]],
@@ -80,6 +85,7 @@ function home() {
     <img class="emblem" src="assets/app_logo.png" alt="" onerror="this.remove()">
     <h1>EGYPTIAN LEAGUE 1</h1>
     <div class="btns"><button class="gold" data-act="code">🔑 إدخال الكود</button><button class="neon" data-act="myteam">⚽ ادخل فريقك</button></div>
+    <div class="row" style="justify-content:center;margin-top:14px"><button class="sm ${LANG === 'ar' ? 'neon' : ''}" data-act="lang" data-v="ar">عربي</button><button class="sm ${LANG === 'en' ? 'neon' : ''}" data-act="lang" data-v="en">English</button></div>
     <img class="dev" src="assets/desha_245.png" alt="المطور" onerror="this.remove()"></div>`;
 }
 async function enterCode() {
@@ -92,10 +98,16 @@ async function newClub() {
   if (!allow_register) return toast('التسجيل مقفول، اطلب كود من رئيس التطبيق', true);
   const f = await ask('سجّل ناديك — 100 مليون دولار هدية', [
     {name:'name', label:'اسم النادي'}, {name:'logo', label:'شعار النادي', type:'file'},
-    {name:'world', label:'الدوري', options:worlds.map(w => [w.id, w.name])},
+    {name:'mode', label:'هتعمل إيه؟', options:[['join', 'انضم لعالم موجود (محتاج كوده)'], ['new', 'اعمل عالم خاص بيا (بيحتاج موافقة الرئيس)']]},
+    {name:'world', label:'العالم اللي هتنضم له', options:worlds.map(w => [w.id, w.name])},
+    {name:'wcode', label:'كود العالم (اللي بتنضم له، أو الكود اللي هتحطه لعالمك الجديد)', type:'password'},
+    {name:'newworld', label:'اسم عالمك الجديد (لو اخترت "عالم خاص" بس)'},
     {name:'code', label:'كود سري للنادي (6 على الأقل)', type:'password'}], 'إنشاء');
   if (!f) return;
-  setToken((await api('register', {name:f.name, logo:await shrinkImage(f.logo), world:+f.world, code:f.code})).token); await enter();
+  const isNew = f.mode === 'new';
+  const r = await api('register', {name:f.name, logo:await shrinkImage(f.logo), code:f.code, wcode:f.wcode, ...(isNew ? {newworld:f.newworld} : {world:+f.world})});
+  if (r.pending) return toast('📩 اتبعت طلب العالم للرئيس. لما يوافق ادخل بكود ناديك من «إدخال الكود». لو رفض هتظهرلك رسالة.');
+  setToken(r.token); await enter();
 }
 async function enter() { tab = 'home'; await refresh(); if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); }
 
@@ -151,12 +163,12 @@ const PAGES = {
     const used = S.team.custom_used || 0;
     return `<button class="gold" data-act="createPlayer" ${used >= 20 ? 'disabled' : ''}>➕ اصنع لاعب (${used}/20)</button><h2>لاعيبتك (${S.squad.length}/25)</h2><p class="mut">التمرينة بـ 2,500$: بتزود الطاقة 25 ومعاها ميزة التدريب لمدة 15 ماتش.</p><div class="card scroll"><table>
     <tr><th>اللاعب</th><th>المركز</th><th>التقييم</th><th>السن</th><th>الطاقة</th><th>أهداف/صناعة</th><th>الحالة</th><th>التدريب</th><th></th></tr>
-    ${S.squad.map(p => `<tr><td>${esc(p.name)}</td><td>${POS[p.pos]}</td><td><span class="ovr ${p.rating >= 90 ? 'star' : ''}">${p.rating}</span></td><td>${p.age}</td>
+    ${S.squad.map(p => `<tr><td>${esc(p.name)}${best(p)}</td><td>${POS[p.pos]}</td><td><span class="ovr ${p.rating >= 90 ? 'star' : ''}">${p.rating}</span></td><td>${p.age}</td>
       <td><span class="bar"><i style="width:${p.energy}%"></i></span> ${p.energy}</td><td>${p.goals}/${p.assists}</td>
       <td>${p.injured ? `🚑 ${p.injured} ماتش` : p.suspended ? '🟥 موقوف' : p.boost_left ? `💪 ${TRAIN[p.boost_type]} (${p.boost_left})` : '✅'}</td>
       <td><select class="sm" id="tr${p.id}">${Object.entries(TRAIN).map(([k, v]) => `<option value="${k}" ${k === (p.pos === 'GK' ? 'keeping' : ['CB','LB','RB','CDM'].includes(p.pos) ? 'defense' : 'shooting') ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <button class="sm neon" data-act="train" data-id="${p.id}">تمرين</button></td>
-      <td><button class="sm danger" data-act="sell" data-id="${p.id}" data-v="${Math.floor(p.price * 0.9)}">بيع</button></td></tr>`).join('')}</table></div>`;
+      <td><button class="sm gold" data-act="skills" data-id="${p.id}">⬆️ تطوير</button> <button class="sm danger" data-act="sell" data-id="${p.id}" data-v="${Math.floor(p.price * 0.9)}">بيع</button></td></tr>`).join('')}</table></div>`;
   },
   async market() {
     view.sub ||= 'buy';
@@ -226,13 +238,56 @@ const PAGES = {
   settings() {
     return `<h2>الإعدادات</h2><div class="card row">${logo(LOGOS[S.team.id], 1)}<button data-act="logoChange">تغيير الشعار</button></div>
       <div class="card row"><button data-act="notif">🔔 تفعيل الإشعارات</button><button data-act="sound">${store.get('mute') ? '🔇 الصوت مقفول' : '🔊 الصوت شغال'}</button></div>
+      <div class="card row"><b>🎽 زي النادي (3D)</b><button class="gold" data-act="kit">تصميم الزي</button></div>
+      <div class="card row"><b>🌐 اللغة / Language</b><button class="${LANG === 'ar' ? 'neon' : ''}" data-act="lang" data-v="ar">عربي</button><button class="${LANG === 'en' ? 'neon' : ''}" data-act="lang" data-v="en">English</button></div>
       <div class="card"><p class="mut">بعد تسجيل الخروج الكود يبقى متاح لحد تاني.</p><button class="danger" data-act="logout">تسجيل خروج</button></div>`;
   }
 };
 
+/* ============ تصميم الزي ============ */
+function kitPreview(c, k) {
+  const g = c.getContext('2d'), w = c.width, h = c.height; g.clearRect(0, 0, w, h);
+  g.save(); g.beginPath(); g.moveTo(w * .3, 6); g.lineTo(w * .7, 6); g.lineTo(w * .95, h * .2); g.lineTo(w * .82, h * .36); g.lineTo(w * .74, h * .3); g.lineTo(w * .74, h * .62); g.lineTo(w * .26, h * .62); g.lineTo(w * .26, h * .3); g.lineTo(w * .18, h * .36); g.lineTo(w * .05, h * .2); g.closePath(); g.clip();
+  drawKitPattern(g, w, h, k); g.restore();
+  g.fillStyle = k.shorts; g.fillRect(w * .27, h * .64, w * .46, h * .17); g.fillStyle = k.socks; g.fillRect(w * .3, h * .83, w * .15, h * .15); g.fillRect(w * .55, h * .83, w * .15, h * .15);
+}
+function openKit() {
+  const m = $('#modal'), k = {shirt:'#c8102e', shirt2:'#ffffff', shorts:'#ffffff', socks:'#c8102e', pattern:'plain', ...(S.team.kit || {})};
+  const col = (key, l) => `<label class="row" style="justify-content:space-between">${l}<input type="color" data-k="${key}" value="${k[key]}"></label>`;
+  m.innerHTML = `<div class="card"><h2>🎽 تصميم زي ناديك</h2><canvas id="kitC" width="170" height="190" style="display:block;margin:6px auto"></canvas>
+    ${col('shirt', 'لون التيشيرت')}${col('shirt2', 'لون النقش')}${col('shorts', 'لون الشورت')}${col('socks', 'لون الشراب')}
+    <label>النقش <select data-k="pattern">${Object.entries(PATTERNS).map(([v, l]) => `<option value="${v}" ${k.pattern === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <div class="row"><button class="gold" data-save>حفظ</button><button data-x>إلغاء</button></div></div>`;
+  m.hidden = false; const paint = () => kitPreview($('#kitC'), k); paint();
+  m.oninput = e => { const key = e.target.dataset.k; if (key) { k[key] = e.target.value; paint(); } };
+  m.onclick = e => {
+    if (e.target.closest('[data-x]')) { m.hidden = true; m.innerHTML = ''; m.onclick = m.oninput = null; return; }
+    if (e.target.closest('[data-save]')) run(async () => { await api('set_kit', k); m.hidden = true; m.innerHTML = ''; m.onclick = m.oninput = null; await refresh(); toast('اتحفظ الزي 🎽'); });
+  };
+}
+
+/* ============ تطوير مهارات اللاعب ============ */
+const best = p => { const t = Object.entries(p.skills || {}).filter(([, v]) => v >= 5); return t.length ? ` <span class="mut" title="متميز">⭐ ${t.map(([k]) => skillsOf(p)[k]).join(' / ')}</span>` : ''; };
+async function openSkills(id) {
+  const p = S.squad.find(x => x.id === id); if (!p) return;
+  const m = $('#modal'), sk = skillsOf(p);
+  m.innerHTML = `<div class="card"><h2>${esc(p.name)} — ${POS[p.pos]} ${p.rating}</h2><p class="mut">كل نقطة بتزود قوته في الماتش. التكلفة 25,000$ × (المستوى+1). من 5 فوق يبقى متميز فيها.</p>
+    ${Object.entries(sk).map(([k, l]) => { const v = p.skills?.[k] || 0; return `<div class="row" style="margin:6px 0;justify-content:space-between"><span style="min-width:110px">${l}</span><span class="bar" style="flex:1"><i style="width:${v * 10}%"></i></span><b>${v}/10</b><button class="sm gold" data-sk="${k}" ${v >= 10 ? 'disabled' : ''}>＋ ${v >= 10 ? 'MAX' : money(25000 * (v + 1))}</button></div>`; }).join('')}
+    <div class="row"><button data-x>تم</button></div></div>`;
+  m.hidden = false;
+  m.onclick = e => {
+    if (e.target.closest('[data-x]')) { m.hidden = true; m.innerHTML = ''; m.onclick = null; return; }
+    const b = e.target.closest('[data-sk]'); if (!b) return;
+    run(async () => { await api('skill_up', {player:id, skill:b.dataset.sk}); await refresh(); await openSkills(id); });
+  };
+}
+
 /* ============ الأوامر ============ */
 const reload = async msg => { if (msg) toast(msg); await refresh(); };
 const ACT = {
+  lang(el) { setLang(el.dataset.v); },
+  kit() { openKit(); },
+  async skills(el) { await openSkills(+el.dataset.id); },
   async createPlayer() {
     const f = await ask('اصنع لاعب — كل نقطة طاقة بـ 50,000$', [{name:'name', label:'اسم اللاعب'}, {name:'nat', label:'الجنسية', value:'مصر'},
       {name:'pos', label:'المركز', options:Object.entries(POS)}, {name:'rating', label:'الطاقة (60 لـ 95)', type:'number', value:70}], 'التالي');
@@ -323,7 +378,7 @@ function cheer() { if (!audio) return; const t = audio.currentTime; crowdGain.ga
 function say(text) {
   if (store.get('mute') || !window.speechSynthesis) return;
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text.replace(/[\u{1F000}-\u{1FFFF}☀-➿⏱]/gu, '')); u.lang = 'ar-EG'; u.rate = 1.1; speechSynthesis.speak(u);
+  const u = new SpeechSynthesisUtterance(T(text).replace(/[\u{1F000}-\u{1FFFF}☀-➿⏱]/gu, '')); u.lang = LANG === 'en' ? 'en-US' : 'ar-EG'; u.rate = 1.1; speechSynthesis.speak(u);
 }
 
 /* ============ المباراة 2D ============ */
@@ -345,8 +400,9 @@ async function openMatch(id) {
        poss:'h', hold:0, pause:0, script:{}, fx:[], last:performance.now(), rec:null};
   const el = $('#match'); el.hidden = false; el.classList.remove('ended');
   el.innerHTML = `<div class="top"><button data-m="close">✕ خروج</button><b id="mTitle"></b><button class="sm" data-m="rec" id="bRec">⏺️ تسجيل</button></div>
-    <div class="stage"><canvas width="${W}" height="${H}"></canvas><div class="over" id="mOver" hidden></div></div><div class="side card" id="mSide"></div><div class="feed" id="mFeed"></div>`;
+    <div class="stage"><canvas width="${W}" height="${H}"></canvas><div class="over" id="mOver" hidden></div><button class="gold varbtn" id="mVar" data-m="var" hidden>🖥️ اطلب الفار</button></div><div class="side card" id="mSide"></div><div class="feed" id="mFeed"></div>`;
   el.onclick = e => { const b = e.target.closest('[data-m]'); if (b) run(() => matchAct(b)); };
+  if (window.loadThree) loadThree().then(ok => { if (ok && M && M.id === id && !M.g3) { try { M.g3 = new Match3D(W, H, F, id); if (M.kits) { M.g3.kits = M.kits; M.g3.kitKey = M.kk; } } catch (e) { console.error('3D init failed', e); } } });
   await poll(true);
   if (!M) return;
   if (!M.ended) startCrowd();
@@ -354,16 +410,17 @@ async function openMatch(id) {
   M.raf = requestAnimationFrame(frame);
 }
 function closeMatch() {
-  if (M) { clearInterval(M.timer); cancelAnimationFrame(M.raf); if (M.rec?.state === 'recording') M.rec.stop(); M = null; }
+  if (M) { M.g3?.dispose(); clearInterval(M.timer); cancelAnimationFrame(M.raf); if (M.rec?.state === 'recording') M.rec.stop(); M = null; }
   audio?.close(); audio = null; window.speechSynthesis?.cancel();
   $('#match').hidden = true;
 }
 // توقيت عرض كل حدث (مرتب ومتباعد عشان الحركة تلحق)
 function timeline(events) {
   let prev = -1;
-  for (const e of events) {
+  for (const [i, e] of events.entries()) {
+    e.idx = i;
     const gap = e.t === 'pen' ? 2.8 : SHOTS.includes(e.t) ? 1.8 : e.t === 'corner' ? 1.4 : .5;
-    e.te = prev = Math.max(e.m * MPS, prev + gap);
+    e.te = prev = Math.max(tOf(e.m), prev + gap);
   }
 }
 const elapsed = d => (now() - Date.parse(d.started_at)) / 1000 - LAG;
@@ -377,6 +434,7 @@ async function poll(first) {
   const d = await api('match', {id:cur.id, from:have.length});
   if (M !== cur || (cur.data?.events.length || 0) !== have.length) return;
   d.events = have.concat(d.events); timeline(d.events);
+  if (d.hk !== undefined || d.ak !== undefined) { const kk = JSON.stringify([d.hk, d.ak]); if (cur.kk !== kk) { cur.kk = kk; cur.kits = kitsFor(d); if (cur.g3) { cur.g3.kits = cur.kits; cur.g3.kitKey = kk; } } }
   const was = cur.data?.status; cur.data = d;
   if (d.status === 'live') cur.watched = true;
   $('#mTitle').textContent = `${d.hn} × ${d.an}`;
@@ -402,6 +460,10 @@ function score() {
 function feed() {
   $('#mFeed').innerHTML = visible().reverse().map(e => `<div class="${e.t === 'goal' ? 'goal' : ''}">${e.m}' ${e.s ? esc(e.s === 'h' ? M.data.hn : M.data.an) + ': ' : ''}${esc(e.txt)}</div>`).join('');
 }
+function stars(on) {
+  const t = on.map(p => S.squad?.find(x => x.id === p.id)).filter(x => x && Object.values(x.skills || {}).some(v => v >= 5));
+  return t.length ? `<div class="mut" style="margin-top:6px">⭐ ${t.map(x => `${esc(x.name)}: متميز في ${Object.entries(x.skills).filter(([, v]) => v >= 5).map(([k]) => skillsOf(x)[k]).join(' و')}`).join(' — ')}</div>` : '';
+}
 function panel() {
   const d = M.data, side = $('#mSide');
   if (side.contains(document.activeElement)) return;
@@ -415,7 +477,7 @@ function panel() {
     const keep = [...side.querySelectorAll('select')].map(s => s.value);
     side.innerHTML = `<div class="row"><select id="sOut">${opts(d.my.on)}</select>⬅️<select id="sIn">${opts(d.my.bench)}</select><button class="neon sm" data-m="sub" ${d.my.subs >= 5 || !d.my.bench.length ? 'disabled' : ''}>🔁 تبديل (${d.my.subs}/5)</button></div>
       <div class="row" style="margin-top:6px"><select id="mForm">${Object.keys(SHAPES).map(f => `<option ${f === d.my.formation ? 'selected' : ''}>${f}</option>`).join('')}</select>
-      <select id="mTac">${Object.entries(TACTICS).map(([k, v]) => `<option value="${k}" ${k === d.my.tactic ? 'selected' : ''}>${v}</option>`).join('')}</select><button class="sm" data-m="tactic">📋 تطبيق</button></div>`;
+      <select id="mTac">${Object.entries(TACTICS).map(([k, v]) => `<option value="${k}" ${k === d.my.tactic ? 'selected' : ''}>${v}</option>`).join('')}</select><select id="mPen"><option value="">🎯 منفذ الجزاء: تلقائي</option>${d.my.on.map(p => `<option value="${p.id}">🎯 ${esc(p.name)}</option>`).join('')}</select><button class="sm" data-m="tactic">📋 تطبيق</button></div>${stars(d.my.on)}`;
     side.querySelectorAll('select').forEach((s, i) => { if (keep[i] && [...s.options].some(o => o.value === keep[i])) s.value = keep[i]; });
   } else side.innerHTML = d.status === 'scheduled' ? `<p class="mut">${fmtTime(d.kickoff)}</p>` : '';
 }
@@ -424,7 +486,10 @@ async function matchAct(b) {
   if (a === 'close') { closeMatch(); return refresh(); }
   if (a === 'ready') { await api('ready', {id:M.id}); return poll(true); }
   if (a === 'sub') { await api('sub', {id:M.id, out:+$('#sOut').value, in:+$('#sIn').value}); document.activeElement.blur(); toast('تم التبديل'); return poll(); }
-  if (a === 'tactic') { await api('match_tactic', {id:M.id, formation:$('#mForm').value, tactic:$('#mTac').value}); document.activeElement.blur(); toast('الخطة اتغيرت'); return poll(); }
+  if (a === 'tactic') { await api('match_tactic', {id:M.id, formation:$('#mForm').value, tactic:$('#mTac').value, pen:$('#mPen').value}); document.activeElement.blur(); toast('الخطة اتغيرت'); return poll(); }
+  if (a === 'var') { const v = M.varBtn; if (!v) return; M.varBtn = null; (M.varUsed ||= new Set()).add(v.idx); try { await api('var', {id:M.id, idx:v.idx}); toast('🖥️ طلبت الفار من الحكم...'); poll(); } catch (er) { toast(er.message, true); } overlay(); return; }
+  if (a === 'ht_go') { M.htHide = true; overlay(); return; }
+  if (a === 'ht_edit') { M.htHide = true; overlay(); toast('عدّل التبديلات والخطة من اللوحة تحت'); return; }
   if (a === 'rec') record(b);
 }
 function record(btn) {
@@ -446,6 +511,20 @@ function overlay() {
     else { const c = Math.max(0, Math.ceil(30 + left)), mine = d.mine === 'h' ? d.ready_h : d.ready_a;
       html = `<div>هل أنت جاهز للدخول؟</div><div class="count">${c}</div>${d.mine ? (mine ? '<div>✅ جاهز، مستنيين المنافس…</div>' : '<button class="gold" data-m="ready">أنا جاهز</button>') : ''}`; }
   }
+  if (d.status === 'live' && !M.htHide) {
+    const e = elapsed(d);
+    if (e >= 180 && e < 230) {
+      const c = Math.ceil(230 - e), on = d.my ? d.my.on : [];
+      html = `<div class="ht"><h3>⏱️ استراحة بين الشوطين</h3><div class="count">${c}</div>
+        ${d.my ? `<div class="card" style="text-align:start"><b>تشكيلتك</b><div style="display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:13px">${on.map(p => `<span>${esc(p.name)} <span class="mut">${p.pos}</span></span>`).join('')}</div></div>
+        <p>محتاج أي تعديلات أم الاستكمال؟</p><div class="row" style="justify-content:center"><button data-m="ht_edit">🔁 تعديل التشكيلة</button><button class="gold" data-m="ht_go">▶️ استكمال</button></div>` : ''}</div>`;
+    } else if (e >= 230) M.htHide = false;
+  }
+  if (M.varUI && performance.now() < M.varUI.until) {
+    const t = M.varUI.txt, ok = t.startsWith('✅'), no = t.startsWith('❌') || t.startsWith('🙅');
+    html = `<div class="varscr"><div class="vt">VAR</div><p class="${ok ? 'ok' : no ? 'no' : ''}">${esc(t)}</p></div>`;
+  }
+  const vb = $('#mVar'); if (vb) vb.hidden = !(M.varBtn && performance.now() < M.varBtn.until && d.status === 'live');
   if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
   el.hidden = !html;
 }
@@ -457,7 +536,7 @@ function frame(ts) {
   const d = M.data;
   overlay();
   if (d.status !== 'scheduled' && d.started_at) {
-    const cap = d.status === 'done' ? endTime(d) : d.sim_min * MPS + 4;
+    const cap = d.status === 'done' ? endTime(d) : tOf(d.sim_min) + 4;
     const target = Math.min(elapsed(d), cap);
     M.T = target - M.T > 4 ? target : Math.max(M.T, Math.min(target, M.T + dt * 1.15));
     while (M.shown < d.events.length && d.events[M.shown].te <= M.T) resolve(d.events[M.shown++]);
@@ -499,7 +578,7 @@ function movePlayers(dt, playing) {
   for (const p of M.P.values()) {
     const has = p.s === M.poss, b = uv(p.s, ball);
     let t, speed = 85;
-    if (!playing || M.pause > 0 && sc.restart) t = at(p.s, p.gk ? .04 : p.bu * .58, p.bv);        // وقفة ضربة البداية
+    if (!playing || M.pause > 0 && sc.restart && !sc.free && !sc.pen) t = at(p.s, p.gk ? .04 : p.bu * .58, p.bv);        // وقفة ضربة البداية
     else if (p.gk) {
       t = at(p.s, clamp(.035 + b.u * .07, .035, .1), clamp(.5 + (b.v - .5) * .35, .38, .62)); speed = 120;
     } else {
@@ -510,7 +589,15 @@ function movePlayers(dt, playing) {
       v = clamp(v + Math.cos(M.T * .7 + p.seed * 2) * .025, .04, .96);
       t = at(p.s, u, v);
     }
-    if (pressers.includes(p) && M.owner) { t = {x:M.owner.x + (p === pressers[0] ? 9 : -26), y:M.owner.y + (p.s === 'h' ? 14 : -14)}; speed = 100; }
+    if (sc.free && p.s === sc.free.s && !p.gk) {                 // لاعيبة الخصم يبعدوا عن الكورة في الخطأ
+      const dx0 = p.x - sc.free.x, dy0 = p.y - sc.free.y, l0 = Math.hypot(dx0, dy0) || 1;
+      if (l0 < 95) { t = {x:sc.free.x + dx0 / l0 * 105, y:sc.free.y + dy0 / l0 * 105}; speed = 110; }
+    }
+    if (sc.pen && sc.runner && p !== sc.runner && !p.gk) {        // الكل برا الصندوق وقت الجزاء
+      const idx = [...M.P.values()].filter(q => !q.gk && q !== sc.runner).indexOf(p), n = M.P.size - 3;
+      t = at(sc.ev.s, .76, .06 + .88 * (idx / Math.max(1, n))); speed = 95;
+    }
+    if (pressers.includes(p) && M.owner && !sc.free && !sc.pen) { t = {x:M.owner.x + (p === pressers[0] ? 9 : -26), y:M.owner.y + (p.s === 'h' ? 14 : -14)}; speed = 100; }
     if (p === M.owner && !p.gk) {                           // المراوغة والتقدم بالكورة
       const me = uv(p.s, p); t = at(p.s, clamp(me.u + .09, .05, .88), clamp(me.v + Math.sin(M.T * 2 + p.seed) * .05, .06, .94)); speed = 62;
     }
@@ -665,13 +752,15 @@ function penalty(e, left) {
 }
 function banner(text, color = '#fff') { M.fx.push({text, color, t:1.8, start:performance.now()}); }
 function kickoff(s) {
-  M.owner = null; M.flight = null; M.ball = {x:W / 2, y:H / 2, z:0}; M.poss = s; M.pause = 1.2;
+  M.owner = null; M.flight = null; M.ball = {x:W / 2, y:H / 2, z:0}; M.poss = s; M.pause = 2.6;
   M.script = {restart:() => { const list = team(s).filter(p => !p.gk).sort((a, b) => dist(a, M.ball) - dist(b, M.ball)); if (list[0]) give(list[0]); }};
 }
 // لما الحدث يحصل فعلا
 function resolve(e) {
   feed();
   if (['goal','red','info','injury','save'].includes(e.t)) say(e.txt);
+  if (e.var) { M.varUI = {txt:e.txt, until:performance.now() + (e.txt.startsWith('🖥️') ? 3800 : 3200)}; M.pause = 3.4; M.script = {restart:() => {}}; return; }
+  if (e.t === 'nocall') { banner('⚠️ تدخل عنيف!', '#ffb020'); if (e.s === M.data.mine && !(M.varUsed && M.varUsed.has(e.idx))) M.varBtn = {idx:e.idx, until:performance.now() + 12000}; return; }
   if (e.t === 'info') { if (e.m === 0 || e.m === 45) kickoff(e.m === 45 ? 'a' : 'h'); return; }
   syncPlayers();
   const s = e.s, p = find(s, e.num), goalEnd = s === 'h' ? F.y : F.y + F.h;
@@ -697,8 +786,10 @@ function resolve(e) {
     banner(e.txt.includes('جزاء') ? '🚨 ضربة جزاء!' : 'صافرة: خطأ');
     const victim = M.owner; M.pause = .9; M.flight = null;
     const pen = e.txt.includes('جزاء');
-    M.script = pen ? {pen:true, restart:() => { M.script = {pen:true}; M.pause = 0; }} : {restart:() => { if (victim && M.P.has(victim.key)) { give(victim); M.hold = .5; } }};
-    if (pen) M.pause = .3;
+    const spot = victim && M.P.has(victim.key) ? {x:victim.x, y:victim.y} : {x:M.ball.x, y:M.ball.y};
+    if (!pen) { M.owner = null; M.ball.x = spot.x; M.ball.y = spot.y; M.ball.z = 0; M.pause = 2.4; }
+    M.script = pen ? {pen:true, restart:() => { M.script = {pen:true}; M.pause = 0; }} : {free:{x:spot.x, y:spot.y, s:e.s}, runner:victim, spot, restart:() => { if (victim && M.P.has(victim.key)) { give(victim); M.hold = .6; } }};
+    if (pen) { M.pause = .3; if (M.data.mine && e.s !== M.data.mine && !store.get('penTut')) { store.set('penTut', 1); ask('🎯 ضربة جزاء ليك!', [], 'تمام فهمت').then(() => {}); const h = $('#modal h2'); if (h) h.insertAdjacentHTML('afterend', '<p>المنفذ هو اللاعب اللي اخترته في «منفذ الجزاء» (من تشكيلتك أو من لوحة الماتش تحت). كل اللاعيبة بيطلعوا برا الصندوق، والكورة بتتحط على نقطة الجزاء، واللاعب بيشوط والحارس بيرتمي. غيّر المنفذ قبل ما الضربة تتاخد.</p>'); } }
   } else if (e.t === 'yellow' || e.t === 'red') banner((e.t === 'red' ? '🟥 ' : '🟨 ') + (e.name || ''));
   else if (e.t === 'pen') { const scored = e.txt.startsWith('✅'); if (scored) cheer(); banner(scored ? '✅ هدف' : '❌ ضاعت'); M.pause = .8; M.script = {}; }
   else if (e.t === 'sub') banner('🔁 ' + (e.name || ''));
@@ -709,6 +800,12 @@ function resolve(e) {
 /* ---------- الرسم ---------- */
 function draw(ts) {
   const c = $('#match canvas').getContext('2d'), d = M.data;
+  let used3 = false;
+  if (M.g3) {
+    try { const dt3 = Math.min(.05, (ts - (M.l3 || ts)) / 1000); M.l3 = ts; M.g3.render(M, ts, dt3, F); c.drawImage(M.g3.canvas, 0, 0, W, H); used3 = true; }
+    catch (e) { console.error('3D off', e); M.g3?.dispose(); M.g3 = null; }
+  }
+  if (!used3) {
   c.fillStyle = '#030716'; c.fillRect(0, 0, W, H);
   for (let i = 0; i < 12; i++) { c.fillStyle = i % 2 ? '#0b5f35' : '#0e6d3e'; c.fillRect(8, 40 + i * (H - 48) / 12, W - 16, (H - 48) / 12 + 1); }
   c.strokeStyle = '#ffffffb0'; c.lineWidth = 2;
@@ -728,7 +825,7 @@ function draw(ts) {
     c.fillStyle = '#0006'; c.beginPath(); c.ellipse(p.x + 2, p.y + 12, 13, 6, 0, 0, 7); c.fill();
     c.beginPath();
     if (p.gk && p.dive > 0) c.ellipse(p.x, p.y, 22, 11, 0, 0, 7); else c.arc(p.x, p.y + bob, 14, 0, 7);
-    c.fillStyle = p.gk ? (p.s === 'h' ? '#10b981' : '#ec4899') : p.s === 'h' ? '#1450d8' : '#f5c542'; c.fill();
+    c.fillStyle = p.gk ? (p.s === 'h' ? '#10b981' : '#ec4899') : (M.kits ? M.kits[p.s].shirt : p.s === 'h' ? '#c8102e' : '#f2f2f2'); c.fill();
     c.lineWidth = p === M.owner ? 3 : 1.5; c.strokeStyle = p === M.owner ? '#22f5d4' : '#fff'; c.stroke();
     c.fillStyle = p.s === 'a' && !p.gk ? '#111' : '#fff'; c.font = 'bold 14px Cairo, sans-serif'; c.fillText(p.num, p.x, p.y + bob + 1);
   }
@@ -736,15 +833,16 @@ function draw(ts) {
   c.fillStyle = '#0007'; c.beginPath(); c.ellipse(b.x + b.z * .3, b.y + 5, 6, 3, 0, 0, 7); c.fill();
   c.beginPath(); c.arc(b.x, b.y - b.z, 6.5 + b.z / 16, 0, 7); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#000'; c.stroke();
   c.beginPath(); c.arc(b.x + Math.cos(b.x / 9) * 2, b.y - b.z + Math.sin(b.y / 9) * 2, 2, 0, 7); c.fillStyle = '#000'; c.fill();
+  }
   // لوحة النتيجة
-  const [hs, as] = score(), min = Math.min(Math.floor(M.T / MPS), d.sim_min || 0);
+  const [hs, as] = score(), min = Math.min(minOf(M.T), d.sim_min || 0);
   c.fillStyle = '#050b24'; c.fillRect(0, 0, W, 38);
-  c.font = 'bold 18px Cairo, sans-serif'; c.fillStyle = '#6ea8ff'; c.fillText(d.hn, 110, 20, 180); c.fillStyle = '#f5c542'; c.fillText(d.an, W - 110, 20, 180);
+  c.font = 'bold 18px Cairo, sans-serif'; c.fillStyle = '#6ea8ff'; c.fillText(T(d.hn), 110, 20, 180); c.fillStyle = '#f5c542'; c.fillText(T(d.an), W - 110, 20, 180);
   c.fillStyle = '#fff'; c.font = '900 22px Cairo, sans-serif'; c.direction = 'ltr'; c.fillText(`${hs} - ${as}`, W / 2 - 24, 20);
   c.fillStyle = '#22f5d4'; c.font = 'bold 15px Cairo, sans-serif'; c.fillText(min + "'", W / 2 + 42, 20);
   M.fx = M.fx.filter(f => ts - f.start < f.t * 1000);
   const f = M.fx.at(-1);
-  if (f) { c.font = '900 42px Cairo, sans-serif'; c.lineWidth = 6; c.strokeStyle = '#000b'; c.strokeText(f.text, W / 2, H / 2 - 110, W - 40); c.fillStyle = f.color; c.fillText(f.text, W / 2, H / 2 - 110, W - 40); }
+  if (f) { c.font = '900 42px Cairo, sans-serif'; c.lineWidth = 6; c.strokeStyle = '#000b'; c.strokeText(T(f.text), W / 2, H / 2 - 110, W - 40); c.fillStyle = f.color; c.fillText(T(f.text), W / 2, H / 2 - 110, W - 40); }
 }
 
 /* تحديث دوري */

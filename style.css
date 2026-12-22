@@ -98,3 +98,8 @@ body{background:radial-gradient(1000px 600px at 85% -10%,#3b1218 0%,transparent 
 .card{border-color:#43362a;box-shadow:inset 0 1px 0 #ffffff0d}
 h2,h3{letter-spacing:.2px}
 button.on,.neon{border-color:var(--gold)}
+
+.varbtn{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;box-shadow:0 0 18px #ffd36b88}
+.varscr{background:#0b0909ee;border:2px solid var(--gold);border-radius:14px;padding:18px 22px;text-align:center;max-width:86%}
+.varscr .vt{font:900 44px/1 system-ui;letter-spacing:6px;color:#ffd36b}.varscr p{margin:10px 0 0;font-size:17px}.varscr .ok{color:#7dffb0}.varscr .no{color:#ff7a88}
+.stage{position:relative}
