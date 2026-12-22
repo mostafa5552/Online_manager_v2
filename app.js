@@ -14,7 +14,8 @@ const SHAPES = {
   '4-4-2':[['GK',.06,.5],['LB',.24,.12],['CB',.19,.37],['CB',.19,.63],['RB',.24,.88],['LW',.5,.12],['CM',.45,.38],['CM',.45,.62],['RW',.5,.88],['ST',.76,.37],['ST',.76,.63]],
   '3-5-2':[['GK',.06,.5],['CB',.19,.25],['CB',.17,.5],['CB',.19,.75],['LB',.45,.09],['CDM',.36,.5],['CAM',.6,.5],['CM',.47,.29],['RB',.45,.91],['ST',.78,.36],['ST',.78,.64]]
 };
-const BASE = new Map(PLAYERS_DB.map(r => [r[0], r]));
+let BASE = new Map(PLAYERS_DB.map(r => [r[0], r])), baseSeed;
+const setBase = () => { const sd = S?.world?.seed || 0; if (sd === baseSeed) return; baseSeed = sd; BASE = new Map((sd && window.genPlayers ? genPlayers(sd) : PLAYERS_DB).map(r => [r[0], r])); };
 
 const store = {
   get(k){ try { return localStorage.getItem('el1_' + k); } catch { return this['_' + k] || null; } },
@@ -100,7 +101,7 @@ async function enter() { tab = 'home'; await refresh(); if (window.Notification 
 
 /* ============ الهيكل ============ */
 const TABS = [['home','🏠 الرئيسية'],['lineup','📋 التشكيلة'],['squad','👥 اللاعبين'],['market','💰 السوق'],['comps','🏆 البطولات'],['matches','📅 الماتشات'],['chat','💬 الشات'],['club','🏛️ النادي'],['settings','⚙️ الإعدادات']];
-async function refresh() { S = await api('state'); await loadLogos(); await render(); notify(); }
+async function refresh() { S = await api('state'); setBase(); await loadLogos(); await render(); notify(); }
 async function render() {
   if (!S) return;
   const t = S.team, want = tab;
@@ -122,7 +123,7 @@ const PAGES = {
   home() {
     const m = nextMatch(), last = S.matches.filter(x => x.status === 'done').slice(-3).reverse(), n = S.squad.length;
     const avg = n ? Math.round(S.squad.reduce((a, p) => a + p.rating, 0) / n) : 0;
-    return `<div class="grid"><div><h2>الماتش الجاي</h2>${m ? matchCard(m) : '<div class="card">مفيش ماتشات. ادخل بطولة من صفحة البطولات.</div>'}
+    return `${S.team.locked ? '<div class="card" style="border-color:#f55;color:#f88">🚫 الرئيس قفل قيد ناديك: مينفعش تجيب لاعيبة لحد ما يفك القيد.</div>' : ''}<div class="grid"><div><h2>الماتش الجاي</h2>${m ? matchCard(m) : '<div class="card">مفيش ماتشات. ادخل بطولة من صفحة البطولات.</div>'}
       <div class="card">👥 اللاعبين: <b>${n}</b> — متوسط التقييم: <b>${avg}</b>${n < 17 ? `<p class="mut">محتاج ${17 - n} لاعب كمان عشان تكمل 17 (أساسي واحتياطي).</p><button class="gold" data-tab="market">روح للسوق</button>` : ''}</div></div>
       <div><h2>آخر النتائج</h2>${last.map(matchCard).join('') || '<div class="card mut">لسه مفيش نتائج</div>'}</div></div>`;
   },
@@ -173,9 +174,10 @@ const PAGES = {
     let list = view.sub === 'auctions' ? all.filter(p => p.rating >= 90 && !p.team) : all.filter(p => (!q || p.name.includes(q)) && (!fp || p.pos === fp) && (!free || !p.team) && p.team !== S.team.id && (p.team || p.rating < 90) && (!view.max || p.price <= view.max * 1e6));
     list.sort((a, b) => (auc.has(b.id) - auc.has(a.id)) || b.rating - a.rating);
     const total = list.length; list = list.slice(0, 80);
-    const filters = view.sub === 'auctions' ? `<p class="mut">النجوم (90+) بالمزاد: 10 دقايق من أول مزايدة، ومسموح لك ${S.star_limit} نجوم.</p>` :
+    const ev = mk.event ? `<div class="card" style="border-color:gold;color:gold">🌟 EVENT FRIDAY: لاعب سوبر 96 ينزل ${fmtTime(mk.event)}!</div>` : '';
+    const filters = ev + (view.sub === 'auctions' ? `<p class="mut">النجوم (90+) بالمزاد: 10 دقايق من أول مزايدة، ومسموح لك ${S.star_limit} نجوم.</p>` :
       `<div class="row"><input id="fq" placeholder="ابحث بالاسم" value="${esc(q)}"><select id="fp"><option value="">كل المراكز</option>${Object.entries(POS).map(([k, v]) => `<option value="${k}" ${k === fp ? 'selected' : ''}>${v}</option>`).join('')}</select>
-       <input id="fm" type="number" placeholder="أقصى سعر (مليون)" value="${esc(view.max || '')}" style="width:150px"><label><input type="checkbox" id="ff" ${free ? 'checked' : ''}> المتاحين بس</label><button data-act="filter">🔍 بحث</button></div><p class="mut">${total} لاعب — النجوم (90+) المتاحين هتلاقيهم في المزادات.</p>`;
+       <input id="fm" type="number" placeholder="أقصى سعر (مليون)" value="${esc(view.max || '')}" style="width:150px"><label><input type="checkbox" id="ff" ${free ? 'checked' : ''}> المتاحين بس</label><button data-act="filter">🔍 بحث</button></div><p class="mut">${total} لاعب — النجوم (90+) المتاحين هتلاقيهم في المزادات.</p>`);
     return head + filters + `<div class="card scroll"><table><tr><th>اللاعب</th><th>المركز</th><th>التقييم</th><th>السن</th><th>الجنسية</th><th>السعر</th><th></th></tr>${list.map(p => {
       const a = auc.get(p.id);
       const btn = p.team ? `<span class="mut">${esc(teams[p.team])}</span> <button class="sm" data-act="offer" data-id="${p.id}">عرض</button>`
@@ -184,7 +186,8 @@ const PAGES = {
       return `<tr><td>${esc(p.name)}</td><td>${POS[p.pos]}</td><td><span class="ovr ${p.rating >= 90 ? 'star' : ''}">${p.rating}</span></td><td>${p.age}</td><td>${esc(p.nat)}</td><td>${money(p.price)}</td><td>${btn}</td></tr>`; }).join('')}</table></div>`;
   },
   async comps() {
-    const {comps} = await api('comps'), me = S.team.id, types = {league:'دوري', cup:'كأس (خروج مغلوب)', groups:'مجموعات + إقصائي'}, sts = {open:'التسجيل مفتوح', running:'شغالة', finished:'خلصت'};
+    if (!window.CL || Date.now() - CL.at > 300000) window.CL = {at:Date.now(), m:(await api('comp_logos')).logos};
+    const {comps} = await api('comps'), cl = c => logo(CL.m[c.id], false).replace('🛡️', '🏆'), me = S.team.id, types = {league:'دوري', cup:'كأس (خروج مغلوب)', groups:'مجموعات + إقصائي'}, sts = {open:'التسجيل مفتوح', running:'شغالة', finished:'خلصت'};
     if (view.comp) {
       const v = await api('comp', {id:view.comp}), c = v.comp;
       const groups = c.type === 'cup' ? [] : [...new Set(v.table.map(r => r.grp))];
@@ -192,13 +195,13 @@ const PAGES = {
         ${v.table.filter(r => r.grp === g).map((r, i) => `<tr class="${r.team_id === me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.name)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf}</td><td>${r.ga}</td><td><b>${r.pts}</b></td></tr>`).join('')}</table></div>`).join('');
       const top = (title, rows) => `<div class="card"><h3>${title}</h3><table>${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name || r.team)}</td><td class="mut">${r.name ? esc(r.team) : ''}</td><td><b>${r.n}</b></td></tr>`).join('') || '<tr><td class="mut">لسه</td></tr>'}</table></div>`;
       const rounds = [...new Set(v.matches.map(m => m.round))];
-      return `<div class="row"><button data-act="back">→ رجوع</button><h2>${esc(c.name)}</h2><span class="mut">${sts[c.status]}${c.champion ? ' — 🏆 ' + esc(c.champion) : ''} — الجايزة ${money(c.prize)}</span></div>
+      return `<div class="row"><button data-act="back">→ رجوع</button>${cl(c)}<h2>${esc(c.name)}</h2><span class="mut">${sts[c.status]}${c.champion ? ' — 🏆 ' + esc(c.champion) : ''} — الجايزة ${money(c.prize)}</span></div>
         ${c.status === 'open' ? `<div class="card">المشتركين ${c.teams.length}/${c.size}: ${c.teams.map(t => esc(t.name)).join('، ')}</div>` : ''}
         ${tables}<div class="grid">${top('⚽ الهدافين', v.scorers)}${top('🎁 صناع الأهداف', v.assists)}${top('🧤 أنضف شباك', v.clean)}</div>
         ${rounds.map(r => { const ms = v.matches.filter(m => m.round === r); return `<h3>${ms[0].stage === 'ko' ? (ms.length === 1 ? 'دور إقصائي' : 'دور الـ' + ms.length * 2) : 'الجولة ' + r}</h3><div class="grid">${ms.map(matchCard).join('')}</div>`; }).join('')}`;
     }
     return `<h2>البطولات</h2>${comps.map(c => { const joined = c.teams.some(t => t.id === me);
-      return `<div class="card row"><div><b>${esc(c.name)}</b><div class="mut">${types[c.type]} — ${c.teams.length}/${c.size} فريق — ${sts[c.status]} — جايزة ${money(c.prize)}</div></div>
+      return `<div class="card row">${cl(c)}<div style="flex:1"><b>${esc(c.name)}</b><div class="mut">${types[c.type]} — ${c.teams.length}/${c.size} فريق — ${sts[c.status]} — جايزة ${money(c.prize)}</div></div>
       ${joined ? `<button class="neon" data-act="openComp" data-id="${c.id}">عرض</button>` : c.status === 'open' && c.teams.length < c.size ? `<button class="gold" data-act="join" data-id="${c.id}">🔑 اشترك</button>` : ''}</div>`; }).join('') || '<div class="card mut">رئيس التطبيق لسه معملش بطولات</div>'}`;
   },
   matches() {
@@ -232,10 +235,10 @@ const reload = async msg => { if (msg) toast(msg); await refresh(); };
 const ACT = {
   async createPlayer() {
     const f = await ask('اصنع لاعب — كل نقطة طاقة بـ 50,000$', [{name:'name', label:'اسم اللاعب'}, {name:'nat', label:'الجنسية', value:'مصر'},
-      {name:'pos', label:'المركز', options:Object.entries(POS)}, {name:'rating', label:'الطاقة (60 لـ 90)', type:'number', value:70}], 'التالي');
+      {name:'pos', label:'المركز', options:Object.entries(POS)}, {name:'rating', label:'الطاقة (60 لـ 95)', type:'number', value:70}], 'التالي');
     if (!f) return;
     const r = +f.rating;
-    if (!Number.isInteger(r) || r < 60 || r > 90) return toast('الطاقة من 60 لـ 90', true);
+    if (!Number.isInteger(r) || r < 60 || r > 95) return toast('الطاقة من 60 لـ 95', true);
     if (!await ask(`${f.name}: طاقة ${r} بسعر ${money(r * 50000)}`, [], 'ادفع واصنع')) return;
     await api('create_player', {name:f.name, nat:f.nat, pos:f.pos, rating:r}); marketCache = null; await reload('اللاعب انضم لفريقك ⭐');
   },
@@ -326,7 +329,7 @@ function say(text) {
 /* ============ المباراة 2D ============ */
 let M = null;
 const W = 600, H = 900, F = {x:30, y:60, w:540, h:810};
-const MPS = 8 / 3;   // ثواني العرض لكل دقيقة لعب
+const MPS = 4;   // ثواني العرض لكل دقيقة لعب
 const SHOTS = ['goal','save','miss'];
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
