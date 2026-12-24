@@ -76,7 +76,7 @@ function shrinkImage(file) {
     img.src = URL.createObjectURL(file);
   });
 }
-const logo = (src, big) => src && src.startsWith('data:image/') ? `<img class="logo ${big ? 'big' : ''}" src="${esc(src)}" alt="">` : `<span class="logo ${big ? 'big' : ''}">🛡️</span>`;
+const logo = (src, big) => { const c = big === true || big === 1 ? 'big' : big || ''; return src && src.startsWith('data:image/') ? `<img class="logo ${c}" src="${esc(src)}" alt="">` : `<span class="logo ${c}">🛡️</span>`; };
 
 /* ============ الواجهة الرئيسية ============ */
 function home() {
@@ -125,10 +125,10 @@ async function render() {
 }
 const nextMatch = () => S.matches.find(m => m.status !== 'done');
 const matchCard = m => `<div class="card mcard" data-act="match" data-id="${m.id}">
-  <div>${logo(LOGOS[m.home])}<div>${esc(m.hn)}</div></div>
+  <div>${logo(LOGOS[m.home], 'md')}<div>${esc(m.hn)}</div></div>
   <div><div class="sc">${m.status === 'scheduled' ? 'VS' : `${m.hs} - ${m.as}`}</div>${m.pen_h != null ? `<div class="mut">ترجيح ${m.pen_h}-${m.pen_a}</div>` : ''}
   <div class="mut">${m.status === 'live' ? '🔴 مباشر' : fmtTime(m.kickoff)}</div><div class="mut">${esc(m.comp)}</div></div>
-  <div>${logo(LOGOS[m.away])}<div>${esc(m.an)}</div></div></div>`;
+  <div>${logo(LOGOS[m.away], 'md')}<div>${esc(m.an)}</div></div></div>`;
 
 /* ============ الصفحات ============ */
 const PAGES = {
@@ -199,16 +199,16 @@ const PAGES = {
   },
   async comps() {
     if (!window.CL || Date.now() - CL.at > 300000) window.CL = {at:Date.now(), m:(await api('comp_logos')).logos};
-    const {comps} = await api('comps'), cl = c => logo(CL.m[c.id], false).replace('🛡️', '🏆'), me = S.team.id, types = {league:'دوري', cup:'كأس (خروج مغلوب)', groups:'مجموعات + إقصائي'}, sts = {open:'التسجيل مفتوح', running:'شغالة', finished:'خلصت'};
+    const {comps} = await api('comps'), cl = c => logo(CL.m[c.id], 'xl').replace('🛡️', '🏆'), me = S.team.id, types = {league:'دوري', cup:'كأس (خروج مغلوب)', groups:'مجموعات + إقصائي'}, sts = {open:'التسجيل مفتوح', running:'شغالة', finished:'خلصت'};
     if (view.comp) {
       const v = await api('comp', {id:view.comp}), c = v.comp;
       const groups = c.type === 'cup' ? [] : [...new Set(v.table.map(r => r.grp))];
       const tables = groups.map(g => `<div class="card scroll">${c.type === 'groups' ? `<h3>المجموعة ${g + 1}</h3>` : ''}<table><tr><th>#</th><th>الفريق</th><th>لعب</th><th>ف</th><th>ت</th><th>خ</th><th>له</th><th>عليه</th><th>نقط</th></tr>
-        ${v.table.filter(r => r.grp === g).map((r, i) => `<tr class="${r.team_id === me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.name)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf}</td><td>${r.ga}</td><td><b>${r.pts}</b></td></tr>`).join('')}</table></div>`).join('');
+        ${v.table.filter(r => r.grp === g).map((r, i) => `<tr class="${r.team_id === me ? 'me' : ''}"><td>${i + 1}</td><td style="white-space:nowrap">${logo(LOGOS[r.team_id], 'md')} ${esc(r.name)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf}</td><td>${r.ga}</td><td><b>${r.pts}</b></td></tr>`).join('')}</table></div>`).join('');
       const top = (title, rows) => `<div class="card"><h3>${title}</h3><table>${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name || r.team)}</td><td class="mut">${r.name ? esc(r.team) : ''}</td><td><b>${r.n}</b></td></tr>`).join('') || '<tr><td class="mut">لسه</td></tr>'}</table></div>`;
       const rounds = [...new Set(v.matches.map(m => m.round))];
       return `<div class="row"><button data-act="back">→ رجوع</button>${cl(c)}<h2>${esc(c.name)}</h2><span class="mut">${sts[c.status]}${c.champion ? ' — 🏆 ' + esc(c.champion) : ''} — الجايزة ${money(c.prize)}</span></div>
-        ${c.status === 'open' ? `<div class="card">المشتركين ${c.teams.length}/${c.size}: ${c.teams.map(t => esc(t.name)).join('، ')}</div>` : ''}
+        ${c.teams.length ? `<div class="card"><b>الفرق ${c.teams.length}/${c.size}</b><div class="row" style="margin-top:6px">${c.teams.map(t => `<span class="tchip">${logo(LOGOS[t.id], 'md')}${esc(t.name)}</span>`).join('')}</div></div>` : ''}
         ${tables}<div class="grid">${top('⚽ الهدافين', v.scorers)}${top('🎁 صناع الأهداف', v.assists)}${top('🧤 أنضف شباك', v.clean)}</div>
         ${rounds.map(r => { const ms = v.matches.filter(m => m.round === r); return `<h3>${ms[0].stage === 'ko' ? (ms.length === 1 ? 'دور إقصائي' : 'دور الـ' + ms.length * 2) : 'الجولة ' + r}</h3><div class="grid">${ms.map(matchCard).join('')}</div>`; }).join('')}`;
     }
@@ -238,13 +238,18 @@ const PAGES = {
   settings() {
     return `<h2>الإعدادات</h2><div class="card row">${logo(LOGOS[S.team.id], 1)}<button data-act="logoChange">تغيير الشعار</button></div>
       <div class="card row"><button data-act="notif">🔔 تفعيل الإشعارات</button><button data-act="sound">${store.get('mute') ? '🔇 الصوت مقفول' : '🔊 الصوت شغال'}</button></div>
-      <div class="card row"><b>🎽 زي النادي (3D)</b><button class="gold" data-act="kit">تصميم الزي</button></div>
+      <div class="card row"><b>🎽 أطقم النادي (3D)</b><button class="gold" data-act="kit">تصميم الأطقم</button></div>
       <div class="card row"><b>🌐 اللغة / Language</b><button class="${LANG === 'ar' ? 'neon' : ''}" data-act="lang" data-v="ar">عربي</button><button class="${LANG === 'en' ? 'neon' : ''}" data-act="lang" data-v="en">English</button></div>
       <div class="card"><p class="mut">بعد تسجيل الخروج الكود يبقى متاح لحد تاني.</p><button class="danger" data-act="logout">تسجيل خروج</button></div>`;
   }
 };
 
 /* ============ تصميم الزي ============ */
+const kitChip = k => {
+  const a = k.shirt, b = k.shirt2, bg = {stripes:`repeating-linear-gradient(90deg,${a} 0 7px,${b} 7px 14px)`, hoops:`repeating-linear-gradient(0deg,${a} 0 7px,${b} 7px 14px)`, halves:`linear-gradient(90deg,${a} 50%,${b} 50%)`,
+    sash:`linear-gradient(135deg,${a} 38%,${b} 38% 62%,${a} 62%)`, checks:`repeating-conic-gradient(${a} 0 25%,${b} 0 50%) 0 0/14px 14px`, pinstripe:`repeating-linear-gradient(90deg,${a} 0 5px,${b} 5px 6px)`}[k.pattern] || a;
+  return `<span class="kchip" style="background:${bg}"><i style="background:${k.shorts}"></i></span>`;
+};
 function kitPreview(c, k) {
   const g = c.getContext('2d'), w = c.width, h = c.height; g.clearRect(0, 0, w, h);
   g.save(); g.beginPath(); g.moveTo(w * .3, 6); g.lineTo(w * .7, 6); g.lineTo(w * .95, h * .2); g.lineTo(w * .82, h * .36); g.lineTo(w * .74, h * .3); g.lineTo(w * .74, h * .62); g.lineTo(w * .26, h * .62); g.lineTo(w * .26, h * .3); g.lineTo(w * .18, h * .36); g.lineTo(w * .05, h * .2); g.closePath(); g.clip();
@@ -252,17 +257,25 @@ function kitPreview(c, k) {
   g.fillStyle = k.shorts; g.fillRect(w * .27, h * .64, w * .46, h * .17); g.fillStyle = k.socks; g.fillRect(w * .3, h * .83, w * .15, h * .15); g.fillRect(w * .55, h * .83, w * .15, h * .15);
 }
 function openKit() {
-  const m = $('#modal'), k = {shirt:'#c8102e', shirt2:'#ffffff', shorts:'#ffffff', socks:'#c8102e', pattern:'plain', ...(S.team.kit || {})};
-  const col = (key, l) => `<label class="row" style="justify-content:space-between">${l}<input type="color" data-k="${key}" value="${k[key]}"></label>`;
-  m.innerHTML = `<div class="card"><h2>🎽 تصميم زي ناديك</h2><canvas id="kitC" width="170" height="190" style="display:block;margin:6px auto"></canvas>
-    ${col('shirt', 'لون التيشيرت')}${col('shirt2', 'لون النقش')}${col('shorts', 'لون الشورت')}${col('socks', 'لون الشراب')}
-    <label>النقش <select data-k="pattern">${Object.entries(PATTERNS).map(([v, l]) => `<option value="${v}" ${k.pattern === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <div class="row"><button class="gold" data-save>حفظ</button><button data-x>إلغاء</button></div></div>`;
-  m.hidden = false; const paint = () => kitPreview($('#kitC'), k); paint();
-  m.oninput = e => { const key = e.target.dataset.k; if (key) { k[key] = e.target.value; paint(); } };
+  const m = $('#modal'), K = normKit(S.team.kit); let cur = 'home';
+  const close = () => { m.hidden = true; m.innerHTML = ''; m.onclick = m.oninput = null; };
+  const render = () => {
+    const k = K[cur], col = (key, l) => `<label class="row" style="justify-content:space-between">${l}<input type="color" data-k="${key}" value="${k[key]}"></label>`;
+    m.innerHTML = `<div class="card"><h2>🎽 أطقم ناديك</h2>
+      <div class="row" style="justify-content:center">${['home', 'away', 'third', 'gk'].map(n => `<button class="sm ${n === cur ? 'gold' : ''}" data-tab="${n}">${KITNAMES[n]}</button>`).join('')}</div>
+      <canvas id="kitC" width="170" height="190" style="display:block;margin:6px auto"></canvas>
+      ${col('shirt', 'لون التيشيرت')}${col('shirt2', 'لون النقش')}${col('shorts', 'لون الشورت')}${col('socks', 'لون الشراب')}
+      <label>النقش <select data-k="pattern">${Object.entries(PATTERNS).map(([v, l]) => `<option value="${v}" ${k.pattern === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <p class="mut">الأساسي والبديل لازم يختلفوا في لون التيشيرت. قبل كل ماتش بتختار (أساسي/بديل/ثالث) والحارس بيلبس طقمه.</p>
+      <div class="row"><button class="gold" data-save>حفظ الكل</button><button data-x>إلغاء</button></div></div>`;
+    m.hidden = false; kitPreview($('#kitC'), k);
+  };
+  render();
+  m.oninput = e => { const key = e.target.dataset.k; if (key) { K[cur][key] = e.target.value; kitPreview($('#kitC'), K[cur]); } };
   m.onclick = e => {
-    if (e.target.closest('[data-x]')) { m.hidden = true; m.innerHTML = ''; m.onclick = m.oninput = null; return; }
-    if (e.target.closest('[data-save]')) run(async () => { await api('set_kit', k); m.hidden = true; m.innerHTML = ''; m.onclick = m.oninput = null; await refresh(); toast('اتحفظ الزي 🎽'); });
+    const t = e.target.closest('[data-tab]'); if (t) { cur = t.dataset.tab; return render(); }
+    if (e.target.closest('[data-x]')) return close();
+    if (e.target.closest('[data-save]')) run(async () => { await api('set_kits', K); close(); await refresh(); toast('اتحفظت الأطقم 🎽'); });
   };
 }
 
@@ -383,7 +396,9 @@ function say(text) {
 
 /* ============ المباراة 2D ============ */
 let M = null;
-const W = 600, H = 900, F = {x:30, y:60, w:540, h:810};
+const W = 600, H = 900, F = {x:30, y:60, w:540, h:810};   // إحداثيات منطق اللعب (طولي)
+const CW = 900, CH = 600;                                // شاشة العرض: أفقية
+const CAMS = [['auto', '🎥 تلقائي'], ['tv', '📺 بث'], ['coach', '🧑‍💼 المدرب'], ['crowd', '🏟️ الجمهور'], ['goal', '🥅 خلف المرمى'], ['top', '🛰️ علوية']];
 const MPS = 4;   // ثواني العرض لكل دقيقة لعب
 const SHOTS = ['goal','save','miss'];
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -394,15 +409,21 @@ const other = s => s === 'h' ? 'a' : 'h';
 const at = (s, u, v) => s === 'h' ? {x:F.x + v * F.w, y:F.y + (1 - u) * F.h} : {x:F.x + (1 - v) * F.w, y:F.y + u * F.h};
 const uv = (s, p) => s === 'h' ? {u:1 - (p.y - F.y) / F.h, v:(p.x - F.x) / F.w} : {u:(p.y - F.y) / F.h, v:1 - (p.x - F.x) / F.w};
 
+// الشاشة أفقية: لو الموبايل طولي بنلف الماتش 90 درجة
+function fitMatch() { const el = $('#match'); if (el) el.classList.toggle('rot', !el.hidden && innerHeight > innerWidth * 1.05 && !el.classList.contains('ended')); }
+addEventListener('resize', () => fitMatch());
 async function openMatch(id) {
   closeMatch();
   M = {id, data:null, T:0, shown:0, watched:false, ended:false, P:new Map(), ball:{x:W / 2, y:H / 2, z:0}, owner:null, flight:null,
        poss:'h', hold:0, pause:0, script:{}, fx:[], last:performance.now(), rec:null};
   const el = $('#match'); el.hidden = false; el.classList.remove('ended');
-  el.innerHTML = `<div class="top"><button data-m="close">✕ خروج</button><b id="mTitle"></b><button class="sm" data-m="rec" id="bRec">⏺️ تسجيل</button></div>
-    <div class="stage"><canvas width="${W}" height="${H}"></canvas><div class="over" id="mOver" hidden></div><button class="gold varbtn" id="mVar" data-m="var" hidden>🖥️ اطلب الفار</button></div><div class="side card" id="mSide"></div><div class="feed" id="mFeed"></div>`;
+  el.innerHTML = `<div class="top"><button data-m="close">✕ خروج</button><b id="mTitle"></b><span class="row" style="gap:4px"><button class="sm" data-m="cam" id="bCam"></button><button class="sm" data-m="rec" id="bRec">⏺️ تسجيل</button></span></div>
+    <div class="row2"><div class="stage"><canvas width="${CW}" height="${CH}"></canvas><div class="over" id="mOver" hidden></div><button class="gold varbtn" id="mVar" data-m="var" hidden>🖥️ اطلب الفار</button></div><div class="col"><div class="side card" id="mSide"></div><div class="feed" id="mFeed"></div></div></div>`;
+  M.cam = store.get('cam') || 'auto'; $('#bCam').textContent = T(CAMS.find(c => c[0] === M.cam)?.[1] || CAMS[0][1]);
+  fitMatch();
+  try { el.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').then(fitMatch).catch(() => {})).catch(() => {}); } catch (e) {}
   el.onclick = e => { const b = e.target.closest('[data-m]'); if (b) run(() => matchAct(b)); };
-  if (window.loadThree) loadThree().then(ok => { if (ok && M && M.id === id && !M.g3) { try { M.g3 = new Match3D(W, H, F, id); if (M.kits) { M.g3.kits = M.kits; M.g3.kitKey = M.kk; } } catch (e) { console.error('3D init failed', e); } } });
+  if (window.loadThree) loadThree().then(ok => { if (ok && M && M.id === id && !M.g3) { try { M.g3 = new Match3D(CW, CH, F, id); M.g3.setCam(M.cam || 'auto'); if (M.kits) { M.g3.kits = M.kits; M.g3.kitKey = M.kk; } } catch (e) { console.error('3D init failed', e); } } });
   await poll(true);
   if (!M) return;
   if (!M.ended) startCrowd();
@@ -412,7 +433,8 @@ async function openMatch(id) {
 function closeMatch() {
   if (M) { M.g3?.dispose(); clearInterval(M.timer); cancelAnimationFrame(M.raf); if (M.rec?.state === 'recording') M.rec.stop(); M = null; }
   audio?.close(); audio = null; window.speechSynthesis?.cancel();
-  $('#match').hidden = true;
+  try { if (document.fullscreenElement) document.exitFullscreen(); screen.orientation?.unlock?.(); } catch (e) {}
+  $('#match').hidden = true; $('#match').classList.remove('rot');
 }
 // توقيت عرض كل حدث (مرتب ومتباعد عشان الحركة تلحق)
 function timeline(events) {
@@ -449,7 +471,7 @@ async function poll(first) {
 function showEnd() {
   M.ended = true; M.shown = M.data.events.length;
   if (M.rec?.state === 'recording') M.rec.stop();
-  $('#match').classList.add('ended'); $('#bRec').hidden = true; $('#mOver').hidden = true;
+  $('#match').classList.add('ended'); $('#match').classList.remove('rot'); $('#bRec').hidden = true; $('#bCam').hidden = true; $('#mOver').hidden = true;
   panel(); feed();
 }
 const visible = () => M.data.events.slice(0, M.shown);
@@ -485,6 +507,8 @@ async function matchAct(b) {
   const a = b.dataset.m;
   if (a === 'close') { closeMatch(); return refresh(); }
   if (a === 'ready') { await api('ready', {id:M.id}); return poll(true); }
+  if (a === 'cam') { const i = (CAMS.findIndex(c => c[0] === M.cam) + 1) % CAMS.length; M.cam = CAMS[i][0]; store.set('cam', M.cam); $('#bCam').textContent = T(CAMS[i][1]); M.g3?.setCam(M.cam); return; }
+  if (a === 'kit') { await api('pick_kit', {id:M.id, kit:b.dataset.v}); toast('اتحدد لبسك 👕'); return poll(true); }
   if (a === 'sub') { await api('sub', {id:M.id, out:+$('#sOut').value, in:+$('#sIn').value}); document.activeElement.blur(); toast('تم التبديل'); return poll(); }
   if (a === 'tactic') { await api('match_tactic', {id:M.id, formation:$('#mForm').value, tactic:$('#mTac').value, pen:$('#mPen').value}); document.activeElement.blur(); toast('الخطة اتغيرت'); return poll(); }
   if (a === 'var') { const v = M.varBtn; if (!v) return; M.varBtn = null; (M.varUsed ||= new Set()).add(v.idx); try { await api('var', {id:M.id, idx:v.idx}); toast('🖥️ طلبت الفار من الحكم...'); poll(); } catch (er) { toast(er.message, true); } overlay(); return; }
@@ -510,6 +534,11 @@ function overlay() {
       html = `<div>الماتش يبدأ بعد</div><div class="count">${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}</div>`; }
     else { const c = Math.max(0, Math.ceil(30 + left)), mine = d.mine === 'h' ? d.ready_h : d.ready_a;
       html = `<div>هل أنت جاهز للدخول؟</div><div class="count">${c}</div>${d.mine ? (mine ? '<div>✅ جاهز، مستنيين المنافس…</div>' : '<button class="gold" data-m="ready">أنا جاهز</button>') : ''}`; }
+    if (d.mine && S?.team) {                                         // صفحة اختيار اللبس قبل الماتش
+      const my = normKit(S.team.kit), mk = d.mine === 'h' ? d.kh : d.ka, opp = d.mine === 'h' ? d.ak : d.hk;
+      html += `<div class="kpick"><div>👕 اختار لبسك</div><div class="row" style="justify-content:center">${['home', 'away', 'third'].map(n => `<button class="kb ${n === (mk || (d.mine === 'h' ? 'home' : 'away')) ? 'on' : ''}" data-m="kit" data-v="${n}">${kitChip(my[n])}<small>${KITNAMES[n]}</small></button>`).join('')}</div>
+        <div class="mut" style="display:flex;gap:8px;align-items:center;justify-content:center">لبس الخصم (هو بيختاره): ${opp ? kitChip(opp) : ''}</div><div class="mut">لازم لون التيشيرتين يكونوا مختلفين</div></div>`;
+    }
   }
   if (d.status === 'live' && !M.htHide) {
     const e = elapsed(d);
@@ -575,35 +604,51 @@ const nearest = (list, pt) => list.reduce((b, p) => !b || dist(p, pt) < dist(b, 
 function movePlayers(dt, playing) {
   const sc = M.script, ball = M.ball;
   const pressers = playing ? team(other(M.poss)).filter(p => !p.gk).sort((a, b) => dist(a, ball) - dist(b, ball)).slice(0, 2) : [];
+  const own = playing && M.owner, supp = own ? team(own.s).filter(p => p !== own && !p.gk).sort((a, b) => dist(a, own) - dist(b, own)).slice(0, 3) : [];
+  let icpt = null;                                                                          // مدافع بيجري يقطع التمريرة
+  if (playing && M.flight?.to && !M.flight.shot) { const mid = {x:(M.flight.from.x + M.flight.end.x) / 2, y:(M.flight.from.y + M.flight.end.y) / 2}; icpt = {p:nearest(team(other(M.flight.to.s)).filter(p => !p.gk), mid), mid}; }
+  if (M.counter) { M.counter.t -= dt; M.counter.press -= dt; if (M.counter.t <= 0) M.counter = null; }
   for (const p of M.P.values()) {
     const has = p.s === M.poss, b = uv(p.s, ball);
-    let t, speed = 85;
+    let t, speed = 62;
     if (!playing || M.pause > 0 && sc.restart && !sc.free && !sc.pen) t = at(p.s, p.gk ? .04 : p.bu * .58, p.bv);        // وقفة ضربة البداية
     else if (p.gk) {
-      t = at(p.s, clamp(.035 + b.u * .07, .035, .1), clamp(.5 + (b.v - .5) * .35, .38, .62)); speed = 120;
+      t = at(p.s, clamp(.035 + b.u * .07, .035, .1), clamp(.5 + (b.v - .5) * .35, .38, .62)); speed = 95;
     } else {
-      let u = p.bu + (b.u - .45) * .62 + (has ? .09 : -.07);
+      let u = p.bu + (b.u - .45) * .62 + (has ? .09 : -.09) + (has && M.counter?.s === p.s && p.bu > .3 ? .2 : 0);
       let v = p.bv + (b.v - .5) * (has ? .18 : .4);
       if (has) v += (p.bv - .5) * .18;                      // فتح الملعب في الهجوم
       u = clamp(u + Math.sin(M.T * .9 + p.seed) * .025, .08, has ? .91 : .8);
       v = clamp(v + Math.cos(M.T * .7 + p.seed * 2) * .025, .04, .96);
       t = at(p.s, u, v);
     }
-    if (sc.free && p.s === sc.free.s && !p.gk) {                 // لاعيبة الخصم يبعدوا عن الكورة في الخطأ
-      const dx0 = p.x - sc.free.x, dy0 = p.y - sc.free.y, l0 = Math.hypot(dx0, dy0) || 1;
-      if (l0 < 95) { t = {x:sc.free.x + dx0 / l0 * 105, y:sc.free.y + dy0 / l0 * 105}; speed = 110; }
+    if (has && supp.includes(p) && !sc.free && !sc.pen) {                            // تحركات بدون كورة: مساندة للي معاه الكورة
+      const i = supp.indexOf(p), fw = p.s === 'h' ? -1 : 1, lat = i === 0 ? -1 : i === 1 ? 1 : 0;
+      const sp = {x:clamp(own.x + lat * 105, F.x + 10, F.x + F.w - 10), y:clamp(own.y + fw * (i === 2 ? -55 : 70), F.y + 6, F.y + F.h - 6)};
+      t = {x:t.x + (sp.x - t.x) * .5, y:t.y + (sp.y - t.y) * .5};
     }
+    if (icpt && icpt.p === p) { t = icpt.mid; speed = 112; }
+    if (sc.free && p.s === sc.free.s && !p.gk) {                 // الجدار البشري + باقي اللاعيبة يبعدوا
+      const gx = at(sc.free.s, 0, .5), dG = Math.hypot(gx.x - sc.free.x, gx.y - sc.free.y);
+      if (dG < 360) {
+        if (!sc.free.wall) sc.free.wall = team(sc.free.s).filter(q => !q.gk).sort((a, b) => dist(a, sc.free) - dist(b, sc.free)).slice(0, dG < 230 ? 4 : 3);
+        const wi = sc.free.wall.indexOf(p);
+        if (wi >= 0) { const ux = (gx.x - sc.free.x) / dG, uy = (gx.y - sc.free.y) / dG, off = (wi - (sc.free.wall.length - 1) / 2) * 17; t = {x:sc.free.x + ux * 78 - uy * off, y:sc.free.y + uy * 78 + ux * off}; speed = 90; }
+      }
+      if (!sc.free.wall?.includes(p)) { const dx0 = p.x - sc.free.x, dy0 = p.y - sc.free.y, l0 = Math.hypot(dx0, dy0) || 1; if (l0 < 95) { t = {x:sc.free.x + dx0 / l0 * 105, y:sc.free.y + dy0 / l0 * 105}; speed = 90; } }
+    }
+    if (sc.free && p.gk && p.s === sc.free.s) { const g = at(p.s, .03, .5); t = {x:g.x + (sc.free.x - g.x) * .12, y:g.y}; }
     if (sc.pen && sc.runner && p !== sc.runner && !p.gk) {        // الكل برا الصندوق وقت الجزاء
       const idx = [...M.P.values()].filter(q => !q.gk && q !== sc.runner).indexOf(p), n = M.P.size - 3;
       t = at(sc.ev.s, .76, .06 + .88 * (idx / Math.max(1, n))); speed = 95;
     }
-    if (pressers.includes(p) && M.owner && !sc.free && !sc.pen) { t = {x:M.owner.x + (p === pressers[0] ? 9 : -26), y:M.owner.y + (p.s === 'h' ? 14 : -14)}; speed = 100; }
+    if (pressers.includes(p) && M.owner && !sc.free && !sc.pen) { t = {x:M.owner.x + (p === pressers[0] ? 9 : -26), y:M.owner.y + (p.s === 'h' ? 14 : -14)}; speed = M.counter && M.counter.s !== p.s && M.counter.press > 0 ? 108 : 76; }
     if (p === M.owner && !p.gk) {                           // المراوغة والتقدم بالكورة
-      const me = uv(p.s, p); t = at(p.s, clamp(me.u + .09, .05, .88), clamp(me.v + Math.sin(M.T * 2 + p.seed) * .05, .06, .94)); speed = 62;
+      const me = uv(p.s, p); t = at(p.s, clamp(me.u + (M.counter?.s === p.s ? .14 : .07), .05, .9), clamp(me.v + Math.sin(M.T * 2 + p.seed) * .05, .06, .94)); speed = M.counter?.s === p.s ? 84 : 46;
     }
-    if (M.flight?.to === p) { t = M.flight.end; speed = 150; }
-    if (sc.runner === p) { t = sc.spot; speed = 165; }
-    if (sc.tackler === p) { t = {x:ball.x, y:ball.y}; speed = 170; }
+    if (M.flight?.to === p) { t = M.flight.end; speed = 125; }
+    if (sc.runner === p) { t = sc.spot; speed = 140; }
+    if (sc.tackler === p) { t = {x:ball.x, y:ball.y}; speed = 150; }
     if (sc.cheer && p.s === sc.cheer.s && !p.gk) { t = {x:sc.cheer.x + Math.cos(p.seed) * 40, y:sc.cheer.y + Math.sin(p.seed) * 40}; speed = 130; }
     if (p.dive > 0) { t = p.diveTo; speed = 260; p.dive -= dt; }
 
@@ -616,21 +661,25 @@ function movePlayers(dt, playing) {
   const all = [...M.P.values()];
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const a = all[i], b = all[j], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy);
-    if (l > 0 && l < 24) { const push = (24 - l) / 2 * Math.min(1, dt * 8); a.x -= dx / l * push; a.y -= dy / l * push; b.x += dx / l * push; b.y += dy / l * push; }
+    if (l > 0 && l < 30) { const push = (30 - l) / 2 * Math.min(1, dt * 8); a.x -= dx / l * push; a.y -= dy / l * push; b.x += dx / l * push; b.y += dy / l * push; }
   }
 }
 
 /* ---------- الكورة ---------- */
 function kick(end, opt = {}) {
   const from = {x:M.ball.x, y:M.ball.y}, len = dist(from, end);
-  M.flight = {from, end, t:0, dur:opt.dur || clamp(len / (opt.speed || 330), .18, 1.3), to:opt.to || null, arc:opt.arc ?? (len > 230 ? 34 : 0), shot:!!opt.shot, after:opt.after};
+  M.flight = {from, end, t:0, dur:opt.dur || clamp(len / (opt.speed || 210), .3, 1.9), to:opt.to || null, arc:opt.arc ?? (len > 230 ? 34 : 0), shot:!!opt.shot, after:opt.after};
   M.owner = null;
 }
 function pass(to, opt = {}) {
   const lead = {x:clamp(to.x + to.vx * .35, F.x + 8, F.x + F.w - 8), y:clamp(to.y + to.vy * .35, F.y + 8, F.y + F.h - 8)};
   kick(lead, {...opt, to});
 }
-function give(p) { M.owner = p; M.poss = p.s; M.flight = null; M.hold = rnd(.35, 1.1); }
+function give(p) {
+  if (M.turn && M.poss !== p.s) M.counter = {s:p.s, t:6, press:2.5};
+  M.turn = false;     // استخلاص الكورة = هجمة مرتدة + ضغط عكسي من الخصم
+  M.owner = p; M.poss = p.s; M.flight = null; M.hold = rnd(.8, 1.7);
+}
 function moveBall(dt) {
   const f = M.flight, b = M.ball;
   if (f) {
@@ -645,13 +694,18 @@ function moveBall(dt) {
 }
 // اختيار التمريرة: للأمام، مسافة مناسبة، وزميل مش مراقب
 function choosePass(from, towardU) {
-  const foes = team(other(from.s)), me = uv(from.s, from);
+  const foes = team(other(from.s)), me = uv(from.s, from), pressed = foes.some(f => dist(f, from) < 70);
+  const build = me.u < .42 && !towardU && !(M.counter && M.counter.s === from.s), ctr = M.counter && M.counter.s === from.s;
   let best = null, top = -1e9;
   for (const m of team(from.s)) {
     if (m === from || m.gk && me.u > .3) continue;
-    const q = uv(from.s, m), len = dist(from, m), open = Math.min(...foes.map(f => dist(f, m)), 120);
-    const s = (q.u - me.u) * 150 + open * .9 - Math.abs(len - 160) * .35 + (towardU ? -Math.abs(q.u - towardU) * 90 : 0) + rnd(0, 75);
-    if (s > top) { top = s; best = m; }
+    const q = uv(from.s, m), len = dist(from, m), open = Math.min(...foes.map(f => dist(f, m)), 120), fwd = q.u - me.u;
+    let sc = open * .9 + rnd(0, 70);
+    if (build) sc += fwd * 55 - Math.abs(len - 115) * .55 + (fwd < 0 && pressed ? 40 : 0);            // بناء من الخلف: تمريرات قصيرة وعرضية وللخلف تحت الضغط
+    else if (ctr) sc += fwd * 280 - Math.abs(len - 210) * .2;                                         // هجمة مرتدة: للأمام بسرعة
+    else sc += fwd * 150 - Math.abs(len - 160) * .35;
+    if (towardU) sc -= Math.abs(q.u - towardU) * 90;
+    if (sc > top) { top = sc; best = m; }
   }
   return best;
 }
@@ -675,7 +729,7 @@ function direct(dt) {
     if (taker && sc.ev !== next) {
       const right = taker.x > W / 2, spot = {x:right ? F.x + F.w - 6 : F.x + 6, y:next.s === 'h' ? F.y + 6 : F.y + F.h - 6};
       M.script = {ev:next, runner:taker, spot, corner:true}; M.poss = next.s;
-      if (!M.flight) kick(spot, {speed:420, arc:12});
+      if (!M.flight) kick(spot, {speed:300, arc:12});
     }
     return;
   }
@@ -697,13 +751,21 @@ function direct(dt) {
   if (sc.runner) M.script = {};
   M.hold -= dt;
   const foe = nearest(team(other(M.owner.s)), M.owner);
-  if (foe && dist(foe, M.owner) < 15 && Math.random() < dt * 1.2) return give(foe);     // قطع الكورة
+  if (foe && !foe.gk && dist(foe, M.owner) < 21 && Math.random() < dt * 1.1) { M.script = {tackler:foe}; M.turn = true; setTimeout(() => { if (M && M.script?.tackler === foe) M.script = {}; }, 450); return give(foe); }     // قطع الكورة
   if (M.hold > 0) return;
+  const s0 = M.owner.s, me0 = uv(s0, M.owner);
+  if (!M.owner.gk && me0.u > .58 && (me0.v < .24 || me0.v > .76) && Math.random() < .6) {            // عرضية طويلة من الجنب
+    const box = team(s0).filter(p => !p.gk && p !== M.owner && uv(s0, p).u > .7 && Math.abs(uv(s0, p).v - .5) < .3);
+    if (box.length) return pass(box[Math.floor(Math.random() * box.length)], {speed:240, arc:58});
+  }
+  if (me0.u < .14 && Math.random() < .28) {                                                          // كرة طويلة من الحارس/المدافع
+    const tg = team(s0).filter(p => !p.gk && uv(s0, p).u > .5); if (tg.length) return pass(tg[Math.floor(Math.random() * tg.length)], {speed:300, arc:60});
+  }
   const to = choosePass(M.owner);
   if (!to) return;
   const mid = {x:(M.owner.x + to.x) / 2, y:(M.owner.y + to.y) / 2}, cut = nearest(team(other(M.owner.s)).filter(p => !p.gk), mid);
-  if (cut && dist(cut, mid) < 26 && Math.random() < .45) pass(cut, {speed:300});          // تمريرة مقطوعة
-  else pass(to, {speed:dist(M.owner, to) > 230 ? 380 : 300});
+  if (cut && dist(cut, mid) < 30 && Math.random() < .4) { M.turn = true; pass(cut, {speed:200}); }          // تمريرة مقطوعة
+  else pass(to, {speed:dist(M.owner, to) > 230 ? 270 : 200});
 }
 function attack(e, left, dt) {
   const s = e.s, shooter = find(s, e.num);
@@ -729,13 +791,13 @@ function attack(e, left, dt) {
   if (!M.owner || M.owner.s !== s) {                                            // الفريق المهاجم يستخلص
     const p = nearest(team(s).filter(x => !x.gk && x !== shooter), M.ball) || shooter;
     if (M.script.corner) M.script.corner = false;
-    return pass(p, {speed:520});
+    return pass(p, {speed:400});
   }
   M.hold -= dt;
   if (M.owner === shooter) return;
-  if (helper && M.owner !== helper && left > 1.7) { if (M.hold <= 0) pass(helper, {speed:420}); return; }
+  if (helper && M.owner !== helper && left > 1.7) { if (M.hold <= 0) pass(helper, {speed:320}); return; }
   if (left < 1.6) return pass(shooter, {dur:clamp(left - .75, .25, .8), arc:dist(M.owner, shooter) > 200 ? 30 : 0});
-  if (M.hold <= 0) { const to = choosePass(M.owner, .65); if (to && to !== shooter) pass(to, {speed:380}); }
+  if (M.hold <= 0) { const to = choosePass(M.owner, .65); if (to && to !== shooter) pass(to, {speed:290}); }
 }
 function penalty(e, left) {
   const s = e.s, shooter = find(s, e.num); if (!shooter) return;
@@ -800,49 +862,58 @@ function resolve(e) {
 /* ---------- الرسم ---------- */
 function draw(ts) {
   const c = $('#match canvas').getContext('2d'), d = M.data;
+  c.setTransform(1, 0, 0, 1, 0, 0);
   let used3 = false;
   if (M.g3) {
-    try { const dt3 = Math.min(.05, (ts - (M.l3 || ts)) / 1000); M.l3 = ts; M.g3.render(M, ts, dt3, F); c.drawImage(M.g3.canvas, 0, 0, W, H); used3 = true; }
+    try { const dt3 = Math.min(.05, (ts - (M.l3 || ts)) / 1000); M.l3 = ts; M.g3.render(M, ts, dt3, F); c.drawImage(M.g3.canvas, 0, 0, CW, CH); used3 = true; }
     catch (e) { console.error('3D off', e); M.g3?.dispose(); M.g3 = null; }
   }
   if (!used3) {
-  c.fillStyle = '#030716'; c.fillRect(0, 0, W, H);
-  for (let i = 0; i < 12; i++) { c.fillStyle = i % 2 ? '#0b5f35' : '#0e6d3e'; c.fillRect(8, 40 + i * (H - 48) / 12, W - 16, (H - 48) / 12 + 1); }
-  c.strokeStyle = '#ffffffb0'; c.lineWidth = 2;
-  c.strokeRect(F.x, F.y, F.w, F.h);
-  c.beginPath(); c.moveTo(F.x, F.y + F.h / 2); c.lineTo(F.x + F.w, F.y + F.h / 2); c.stroke();
-  const mid = F.y + F.h / 2;
-  c.beginPath(); c.arc(W / 2, mid, 66, 0, 7); c.stroke();
-  for (const [y, dir] of [[F.y, 1], [F.y + F.h, -1]]) {
-    c.strokeRect(W / 2 - 150, Math.min(y, y + dir * 125), 300, 125);
-    c.strokeRect(W / 2 - 66, Math.min(y, y + dir * 48), 132, 48);
-    c.beginPath(); c.arc(W / 2, y + dir * 88, 3, 0, 7); c.stroke();
-    c.fillStyle = '#ffffff2a'; c.fillRect(W / 2 - 52, Math.min(y, y - dir * 22), 104, 22); c.strokeRect(W / 2 - 52, Math.min(y, y - dir * 22), 104, 22);
-  }
-  c.textAlign = 'center'; c.textBaseline = 'middle';
-  for (const p of M.P.values()) {
-    const sp = Math.hypot(p.vx, p.vy), bob = Math.sin(ts / 70 + p.seed) * Math.min(1.6, sp / 60);
-    c.fillStyle = '#0006'; c.beginPath(); c.ellipse(p.x + 2, p.y + 12, 13, 6, 0, 0, 7); c.fill();
-    c.beginPath();
-    if (p.gk && p.dive > 0) c.ellipse(p.x, p.y, 22, 11, 0, 0, 7); else c.arc(p.x, p.y + bob, 14, 0, 7);
-    c.fillStyle = p.gk ? (p.s === 'h' ? '#10b981' : '#ec4899') : (M.kits ? M.kits[p.s].shirt : p.s === 'h' ? '#c8102e' : '#f2f2f2'); c.fill();
-    c.lineWidth = p === M.owner ? 3 : 1.5; c.strokeStyle = p === M.owner ? '#22f5d4' : '#fff'; c.stroke();
-    c.fillStyle = p.s === 'a' && !p.gk ? '#111' : '#fff'; c.font = 'bold 14px Cairo, sans-serif'; c.fillText(p.num, p.x, p.y + bob + 1);
-  }
-  const b = M.ball;
-  c.fillStyle = '#0007'; c.beginPath(); c.ellipse(b.x + b.z * .3, b.y + 5, 6, 3, 0, 0, 7); c.fill();
-  c.beginPath(); c.arc(b.x, b.y - b.z, 6.5 + b.z / 16, 0, 7); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#000'; c.stroke();
-  c.beginPath(); c.arc(b.x + Math.cos(b.x / 9) * 2, b.y - b.z + Math.sin(b.y / 9) * 2, 2, 0, 7); c.fillStyle = '#000'; c.fill();
+    // رسم 2D احتياطي: الملعب بيتلف عشان يبقى أفقي (اللي بيلعب من اليسار لليمين)
+    c.fillStyle = '#030716'; c.fillRect(0, 0, CW, CH);
+    const home = d.mine !== 'a', ox = 45, oy = 52;
+    if (home) c.setTransform(0, 1, -1, 0, ox + F.y + F.h, oy - F.x); else c.setTransform(0, -1, 1, 0, ox - F.y, oy + F.x + F.w);
+    c.fillStyle = '#0b5f35'; c.fillRect(F.x - 40, F.y - 40, F.w + 80, F.h + 80);
+    for (let i = 0; i < 12; i++) { c.fillStyle = i % 2 ? '#0b5f35' : '#0e6d3e'; c.fillRect(F.x - 40, F.y + i * F.h / 12, F.w + 80, F.h / 12 + 1); }
+    c.strokeStyle = '#ffffffb0'; c.lineWidth = 2;
+    c.strokeRect(F.x, F.y, F.w, F.h);
+    c.beginPath(); c.moveTo(F.x, F.y + F.h / 2); c.lineTo(F.x + F.w, F.y + F.h / 2); c.stroke();
+    const mid = F.y + F.h / 2;
+    c.beginPath(); c.arc(W / 2, mid, 66, 0, 7); c.stroke();
+    for (const [y, dir] of [[F.y, 1], [F.y + F.h, -1]]) {
+      c.strokeRect(W / 2 - 150, Math.min(y, y + dir * 125), 300, 125);
+      c.strokeRect(W / 2 - 66, Math.min(y, y + dir * 48), 132, 48);
+      c.beginPath(); c.arc(W / 2, y + dir * 88, 3, 0, 7); c.stroke();
+      c.fillStyle = '#ffffff2a'; c.fillRect(W / 2 - 52, Math.min(y, y - dir * 22), 104, 22); c.strokeRect(W / 2 - 52, Math.min(y, y - dir * 22), 104, 22);
+    }
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    const ang = home ? -Math.PI / 2 : Math.PI / 2, R = 17;
+    for (const p of M.P.values()) {
+      const sp = Math.hypot(p.vx, p.vy), bob = Math.sin(ts / 70 + p.seed) * Math.min(1.6, sp / 60), kt = M.kits ? M.kits[p.s] : null;
+      c.fillStyle = '#0006'; c.beginPath(); c.ellipse(p.x + 2, p.y + 14, R - 1, 7, 0, 0, 7); c.fill();
+      c.beginPath();
+      if (p.gk && p.dive > 0) c.ellipse(p.x, p.y, R + 9, R - 3, 0, 0, 7); else c.arc(p.x, p.y + bob, R, 0, 7);
+      c.fillStyle = p.gk ? (kt?.gk?.shirt || '#10b981') : (kt ? kt.shirt : p.s === 'h' ? '#c8102e' : '#f2f2f2'); c.fill();
+      c.lineWidth = p === M.owner ? 3 : 1.5; c.strokeStyle = p === M.owner ? '#22f5d4' : '#fff'; c.stroke();
+      const lum = hx => { const v = parseInt((hx || '#fff').slice(1), 16); return ((v >> 16) * .3 + ((v >> 8) & 255) * .59 + (v & 255) * .11); };
+      c.save(); c.translate(p.x, p.y + bob + 1); c.rotate(ang); c.fillStyle = lum(p.gk ? kt?.gk?.shirt : kt?.shirt) > 150 ? '#111' : '#fff'; c.font = 'bold 16px Cairo, sans-serif'; c.fillText(p.num, 0, 0); c.restore();
+    }
+    const b = M.ball;
+    c.fillStyle = '#0007'; c.beginPath(); c.ellipse(b.x + b.z * .3, b.y + 6, 8, 4, 0, 0, 7); c.fill();
+    c.beginPath(); c.arc(b.x, b.y - b.z, 8.5 + b.z / 16, 0, 7); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#000'; c.stroke();
+    c.beginPath(); c.arc(b.x + Math.cos(b.x / 9) * 2.5, b.y - b.z + Math.sin(b.y / 9) * 2.5, 2.6, 0, 7); c.fillStyle = '#000'; c.fill();
+    c.setTransform(1, 0, 0, 1, 0, 0);
   }
   // لوحة النتيجة
   const [hs, as] = score(), min = Math.min(minOf(M.T), d.sim_min || 0);
-  c.fillStyle = '#050b24'; c.fillRect(0, 0, W, 38);
-  c.font = 'bold 18px Cairo, sans-serif'; c.fillStyle = '#6ea8ff'; c.fillText(T(d.hn), 110, 20, 180); c.fillStyle = '#f5c542'; c.fillText(T(d.an), W - 110, 20, 180);
-  c.fillStyle = '#fff'; c.font = '900 22px Cairo, sans-serif'; c.direction = 'ltr'; c.fillText(`${hs} - ${as}`, W / 2 - 24, 20);
-  c.fillStyle = '#22f5d4'; c.font = 'bold 15px Cairo, sans-serif'; c.fillText(min + "'", W / 2 + 42, 20);
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'ltr';
+  c.fillStyle = '#050b24dd'; c.fillRect(CW / 2 - 250, 0, 500, 38);
+  c.font = 'bold 18px Cairo, sans-serif'; c.fillStyle = '#6ea8ff'; c.fillText(T(d.hn), CW / 2 - 150, 20, 160); c.fillStyle = '#f5c542'; c.fillText(T(d.an), CW / 2 + 150, 20, 160);
+  c.fillStyle = '#fff'; c.font = '900 22px Cairo, sans-serif'; c.fillText(`${hs} - ${as}`, CW / 2 - 6, 20);
+  c.fillStyle = '#22f5d4'; c.font = 'bold 15px Cairo, sans-serif'; c.fillText(min + "'", CW / 2 + 52, 20);
   M.fx = M.fx.filter(f => ts - f.start < f.t * 1000);
   const f = M.fx.at(-1);
-  if (f) { c.font = '900 42px Cairo, sans-serif'; c.lineWidth = 6; c.strokeStyle = '#000b'; c.strokeText(T(f.text), W / 2, H / 2 - 110, W - 40); c.fillStyle = f.color; c.fillText(T(f.text), W / 2, H / 2 - 110, W - 40); }
+  if (f) { c.font = '900 40px Cairo, sans-serif'; c.lineWidth = 6; c.strokeStyle = '#000b'; c.strokeText(T(f.text), CW / 2, CH / 2 - 120, CW - 60); c.fillStyle = f.color; c.fillText(T(f.text), CW / 2, CH / 2 - 120, CW - 60); }
 }
 
 /* تحديث دوري */
