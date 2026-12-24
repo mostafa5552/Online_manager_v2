@@ -85,8 +85,8 @@
       const T = this.T, c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
       g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#111';
       for (const [x, y] of [[10, 10], [42, 12], [26, 32], [54, 40], [12, 50], [34, 56]]) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
-      const grp = new T.Group(), mesh = new T.Mesh(new T.SphereGeometry(.22, 14, 12), new T.MeshLambertMaterial({map:new T.CanvasTexture(c)}));
-      const shadow = new T.Mesh(new T.CircleGeometry(.28, 12), new T.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.35})); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .02;
+      const grp = new T.Group(), mesh = new T.Mesh(new T.SphereGeometry(.36, 14, 12), new T.MeshLambertMaterial({map:new T.CanvasTexture(c)}));
+      const shadow = new T.Mesh(new T.CircleGeometry(.42, 12), new T.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.35})); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .02;
       this.scene.add(shadow); grp.add(mesh); return {g:grp, mesh, shadow};
     }
     // ---------- اللاعب ----------
@@ -97,11 +97,12 @@
     }
     makeFigure(p) {
       const T = this.T, home = p.s === 'h', gk = p.gk;
-      const kit = (this.kits || window.kitsFor({}))[p.s], hx = c => parseInt(c.slice(1), 16);
-      const shirt = gk ? (home ? 0x10b981 : 0xec4899) : hx(kit.shirt), shorts = gk ? 0x222222 : hx(kit.shorts), socks = hx(kit.socks);
+      const kit0 = (this.kits || window.kitsFor({}))[p.s], hx = c => parseInt(c.slice(1), 16);
+      const kit = gk ? (kit0.gk || {shirt:'#10b981', shirt2:'#065f46', shorts:'#222222', socks:'#10b981', pattern:'plain'}) : kit0;
+      const shirt = hx(kit.shirt), shorts = hx(kit.shorts), socks = hx(kit.socks);
       if (!this.kitTex) this.kitTex = {};
-      const kk = p.s + JSON.stringify(kit); let shirtMat = null;
-      if (!gk) { if (!this.kitTex[kk]) { const c = document.createElement('canvas'); c.width = c.height = 128; drawKitPattern(c.getContext('2d'), 128, 128, kit); this.kitTex[kk] = new T.CanvasTexture(c); } shirtMat = new T.MeshLambertMaterial({map:this.kitTex[kk]}); }
+      const kk = p.s + (gk ? 'g' : '') + JSON.stringify(kit); let shirtMat = null;
+      { if (!this.kitTex[kk]) { const c = document.createElement('canvas'); c.width = c.height = 128; drawKitPattern(c.getContext('2d'), 128, 128, kit); this.kitTex[kk] = new T.CanvasTexture(c); } shirtMat = new T.MeshLambertMaterial({map:this.kitTex[kk]}); }
       const skinTones = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0x5c3a1e], skin = skinTones[Math.floor(p.seed * 7) % 5], hair = [0x111111, 0x2b1a0e, 0x5a3a1a, 0x111111][Math.floor(p.seed * 3) % 4];
       const mat = c => new T.MeshLambertMaterial({color:c}), g = new T.Group(), body = new T.Group(); g.add(body);
       const torso = new T.Mesh(new T.CylinderGeometry(.24, .19, .62, 14), shirtMat || mat(shirt)); torso.position.y = 1.2; body.add(torso);
@@ -112,11 +113,12 @@
       const arm = x => { const a = new T.Group(); a.position.set(x, 1.45, 0); const upper = new T.Mesh(new T.CylinderGeometry(.055, .05, .58, 6), mat(gk ? shirt : shirt)); upper.position.y = -.29; a.add(upper); const hand = new T.Mesh(new T.SphereGeometry(.06, 6, 6), mat(gk ? 0xffd400 : skin)); hand.position.y = -.6; a.add(hand); body.add(a); return a; };
       const leg = x => { const l = new T.Group(); l.position.set(x, .8, 0); const th = new T.Mesh(new T.CylinderGeometry(.095, .08, .42, 8), mat(shorts)); th.position.y = -.2; l.add(th); const sh = new T.Mesh(new T.CylinderGeometry(.065, .055, .44, 8), mat(socks)); sh.position.y = -.6; l.add(sh); const boot = new T.Mesh(new T.BoxGeometry(.11, .07, .26), mat(0x111111)); boot.position.set(0, -.84, .05); l.add(boot); body.add(l); return l; };
       const parts = {body, armL:arm(-.3), armR:arm(.3), legL:leg(-.11), legR:leg(.11)};
-      const num = new T.Mesh(new T.PlaneGeometry(.3, .3), new T.MeshBasicMaterial({map:this.numTexture(p.num, !gk && luma(kit.shirt) > 150), transparent:true})); num.position.set(0, 1.22, -.2); num.rotation.y = Math.PI; body.add(num);
+      const num = new T.Mesh(new T.PlaneGeometry(.3, .3), new T.MeshBasicMaterial({map:this.numTexture(p.num, luma(kit.shirt) > 150), transparent:true})); num.position.set(0, 1.22, -.2); num.rotation.y = Math.PI; body.add(num);
       const shadow = new T.Mesh(new T.CircleGeometry(.42, 12), new T.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.32})); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .02; g.add(shadow);
       const ring = new T.Mesh(new T.RingGeometry(.5, .62, 20), new T.MeshBasicMaterial({color:0x22f5d4, transparent:true, opacity:.9, side:T.DoubleSide})); ring.rotation.x = -Math.PI / 2; ring.position.y = .04; ring.visible = false; g.add(ring);
-      this.scene.add(g); return {g, ...parts, ring, ph:p.seed * 6, yaw:p.s === 'h' ? 0 : Math.PI, num:p.num, kit:this.kitKey};
+      g.scale.setScalar(1.5); this.scene.add(g); return {g, ...parts, ring, ph:p.seed * 6, yaw:p.s === 'h' ? 0 : Math.PI, num:p.num, kit:this.kitKey};
     }
+    setCam(m) { this.camMode = m; this.curMode = null; }
     // ---------- كل فريم ----------
     render(M, ts, dt, F) {
       const T = this.T, P = M.P, k = PW / F.w, kz = PL / F.h, cx = F.x + F.w / 2, cz = F.y + F.h / 2;
@@ -144,32 +146,60 @@
         f.ring.visible = p === M.owner; if (f.ring.visible) f.ring.rotation.z += dt;
       }
       // الكورة
-      const b = M.ball, h = .22 + b.z * .06;
+      const b = M.ball, h = .36 + b.z * .06;
       this.ball.g.position.set(wx(b.x), h, wz(b.y));
       const fl = M.flight; const spd = fl ? 9 : M.owner ? Math.hypot(M.owner.vx, M.owner.vy) * k : 0;
       this.ball.mesh.rotation.x += spd * dt * 2.5; this.ball.mesh.rotation.z += spd * dt * .6;
       this.ball.shadow.position.set(wx(b.x) + h * .3, .03, wz(b.y)); this.ball.shadow.scale.setScalar(Math.max(.5, 1.3 - h * .12));
-      // الكاميرا
-      const tgt = this.look, bxw = wx(b.x), bzw = wz(b.y);
-      tgt.x += (bxw * .55 - tgt.x) * Math.min(1, dt * 2.2); tgt.z += (bzw - tgt.z) * Math.min(1, dt * 2.2);
-      const camWant = {x:tgt.x * .8, y:34, z:tgt.z + 30};
-      this.camPos.x += (camWant.x - this.camPos.x) * Math.min(1, dt * 2); this.camPos.z += (camWant.z - this.camPos.z) * Math.min(1, dt * 2); this.camPos.y = camWant.y;
-      this.cam.position.copy(this.camPos); this.cam.lookAt(tgt.x, 0, tgt.z - 6);
+      // ---------- الكاميرا ----------
+      const side = (M.data && M.data.mine === 'a') ? -1 : 1, sc = M.script || {}, bxw = wx(b.x), bzw = wz(b.y);
+      if (this.pbz === undefined) { this.pbz = bzw; this.svz = 0; this.fz = bzw; this.fx = bxw; this.cp = new T.Vector3(side * 48, 20, bzw); this.cl = new T.Vector3(0, 0, bzw); this.autoT = 0; }
+      const vz = (bzw - this.pbz) / Math.max(dt, .001); this.pbz = bzw; this.svz += (vz - this.svz) * Math.min(1, dt * 2);
+      const kf = Math.min(1, dt * 2.4); this.fz += (bzw + clamp(this.svz * .45, -9, 9) - this.fz) * kf; this.fx += (bxw - this.fx) * kf;
+      let mode = this.camMode || 'auto';
+      if (mode === 'auto') {                                     // إخراج تلفزيوني: لقطة حسب الحدث
+        let want = 'tv';
+        if (sc.pen || (sc.shot && !sc.free)) want = 'goal'; else if (sc.cheer && M.pause > 0) want = 'celebrate'; else if (sc.free || sc.corner) want = 'tvclose';
+        this.autoT -= dt; if (want !== this.autoMode && (this.autoT <= 0 || want === 'goal')) { this.autoMode = want; this.autoT = 2.2; }
+        mode = this.autoMode || 'tv';
+      }
+      const fz = clamp(this.fz, -44, 44), fx = this.fx; let pos, look, fov;
+      if (mode === 'coach') { pos = [side * (PW / 2 + 3), 3.2, clamp(fz * .35, -18, 18)]; look = [-side * 4, 1.3, fz]; fov = 62; }
+      else if (mode === 'crowd') { if (this.crowdEnd === undefined || (Math.sign(fz) === this.crowdEnd && Math.abs(fz) > 22)) this.crowdEnd = fz >= 0 ? -1 : 1; pos = [-side * 10, 9, this.crowdEnd * (PL / 2 + 9)]; look = [0, 0, fz * .75]; fov = 48; }
+      else if (mode === 'goal') { const gs = sc.ev ? (sc.ev.s === 'h' ? -1 : 1) : (Math.sign(fz) || 1); pos = [clamp(fx * .5, -12, 12), 3.6, gs * (PL / 2 + 8)]; look = [fx * .6, 1.3, gs * (PL / 2 - 14)]; fov = 56; }
+      else if (mode === 'celebrate' && sc.cheer) { const cx = wx(sc.cheer.x), cz = wz(sc.cheer.y); pos = [cx + side * 9, 2.4, cz]; look = [cx, 1.7, cz]; fov = 50; }
+      else if (mode === 'top') { pos = [side * 6, 72, fz * .6 + .1]; look = [0, 0, fz * .6]; fov = 46; }
+      else { const close = mode === 'tvclose'; pos = [side * 48, close ? 15 : 20, fz]; look = [clamp(fx * .85, -30, 30), 0, fz]; fov = close ? 32 : Math.abs(fz) > 38 ? 34 : 40; }
+      if (this.curMode !== mode) { this.curMode = mode; this.cp.set(...pos); this.cl.set(...look); this.cam.fov = fov; }   // قطع مباشر بين اللقطات
+      const kc = Math.min(1, dt * 3.2); this.cp.x += (pos[0] - this.cp.x) * kc; this.cp.y += (pos[1] - this.cp.y) * kc; this.cp.z += (pos[2] - this.cp.z) * kc;
+      this.cl.x += (look[0] - this.cl.x) * kc; this.cl.y += (look[1] - this.cl.y) * kc; this.cl.z += (look[2] - this.cl.z) * kc;
+      if (Math.abs(this.cam.fov - fov) > .05) { this.cam.fov += (fov - this.cam.fov) * kc; this.cam.updateProjectionMatrix(); }
+      this.cam.position.copy(this.cp); this.cam.lookAt(this.cl);
       if (this.rainPts) { const a = this.rainPts.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * 28; if (y < 0) y += 40; a.setY(i, y); } a.needsUpdate = true; }
       this.r.render(this.scene, this.cam);
     }
     dispose() { try { this.r.dispose(); this.r.forceContextLoss?.(); } catch (e) {} }
   }
   // ---------- زي الفريق: ألوان ونقوش ----------
-  const DEF = {h:{shirt:'#c8102e', shirt2:'#ffffff', shorts:'#ffffff', socks:'#c8102e', pattern:'plain'}, a:{shirt:'#f2f2f2', shirt2:'#222222', shorts:'#1a1a1a', socks:'#f2f2f2', pattern:'plain'}};
+  const GKD = {shirt:'#10b981', shirt2:'#065f46', shorts:'#222222', socks:'#10b981', pattern:'plain'};
+  const DEF = {h:{shirt:'#c8102e', shirt2:'#ffffff', shorts:'#ffffff', socks:'#c8102e', pattern:'plain', gk:GKD}, a:{shirt:'#f2f2f2', shirt2:'#222222', shorts:'#1a1a1a', socks:'#f2f2f2', pattern:'plain', gk:GKD}};
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const cdist = (a, b) => { const x = rgb(a), y = rgb(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
   window.PATTERNS = {plain:'سادة', stripes:'خطوط طولية', hoops:'خطوط عرضية', halves:'نصفين', sash:'شريط مائل', checks:'مربعات', pinstripe:'خطوط رفيعة'};
+  window.KITNAMES = {home:'الأساسي', away:'البديل', third:'الثالث', gk:'الحارس'};
+  window.KITDEF = {home:{shirt:'#c8102e', shirt2:'#ffffff', shorts:'#ffffff', socks:'#c8102e', pattern:'plain'}, away:{shirt:'#f2f2f2', shirt2:'#222222', shorts:'#1a1a1a', socks:'#f2f2f2', pattern:'plain'},
+    third:{shirt:'#1d1d1d', shirt2:'#d4af37', shorts:'#1d1d1d', socks:'#d4af37', pattern:'stripes'}, gk:GKD};
+  window.normKit = k => { k = k || {}; const o = {}; for (const n of ['home', 'away', 'third', 'gk']) o[n] = {...KITDEF[n], ...((n === 'home' && k.shirt) ? k : (k[n] || {}))}; return o; };
   window.kitsFor = d => {
     const k = {h:{...DEF.h, ...(d.hk || {})}, a:{...DEF.a, ...(d.ak || {})}};
     if (cdist(k.h.shirt, k.a.shirt) < 110) {                       // تشابه الألوان: الضيف يلبس اللون التاني
       const alt = cdist(k.h.shirt, k.a.shirt2) >= 110 ? k.a.shirt2 : cdist(k.h.shirt, '#f2f2f2') >= 110 ? '#f2f2f2' : '#111111';
       k.a = {...k.a, shirt:alt, shirt2:k.a.shirt, pattern:'plain'};
+    }
+    for (const s of ['h', 'a']) {                                  // الحارس لازم يتميز عن كل القمصان
+      let g = {...GKD, ...(k[s].gk || {})}; const others = [k.h.shirt, k.a.shirt];
+      if (others.some(c => cdist(c, g.shirt) < 90)) { const alt = ['#ff8800', '#10b981', '#7c3aed', '#facc15', '#111111'].find(c => others.every(o => cdist(o, c) >= 90)) || '#ff8800'; g = {...g, shirt:alt, socks:alt}; }
+      k[s] = {...k[s], gk:g};
     }
     return k;
   };
