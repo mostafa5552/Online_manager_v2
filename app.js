@@ -449,7 +449,7 @@ async function openMatch(id) {
   M = {id, data:null, T:0, shown:0, watched:false, ended:false, P:new Map(), ball:{x:W / 2, y:H / 2, z:0}, owner:null, flight:null,
        poss:'h', hold:0, pause:0, script:{}, fx:[], last:performance.now(), rec:null};
   const el = $('#match'); el.hidden = false; el.classList.remove('ended');
-  el.innerHTML = `<div class="top"><button data-m="close">✕ خروج</button><b id="mTitle"></b><span class="row" style="gap:4px"><button class="sm" data-m="cam" id="bCam"></button><button class="sm" data-m="rec" id="bRec">⏺️ تسجيل</button></span></div>
+  el.innerHTML = `<div class="top"><button data-m="close">✕ خروج</button><b id="mTitle"></b><span class="row" style="gap:4px"><button class="gold sm" data-m="edit" id="bEdit" hidden>📋 دخول التشكيلة</button><button class="sm" data-m="cam" id="bCam"></button><button class="sm" data-m="rec" id="bRec">⏺️ تسجيل</button></span></div>
     <div class="row2"><div class="stage"><canvas width="${CW}" height="${CH}"></canvas><div class="over" id="mOver" hidden></div><button class="gold varbtn" id="mVar" data-m="var" hidden>🖥️ اطلب الفار</button></div><div class="col"><div class="side card" id="mSide"></div><div class="feed" id="mFeed"></div></div></div>`;
   M.cam = store.get('cam') || 'auto'; $('#bCam').textContent = T(CAMS.find(c => c[0] === M.cam)?.[1] || CAMS[0][1]);
   fitMatch();
@@ -463,7 +463,7 @@ async function openMatch(id) {
   M.raf = requestAnimationFrame(frame);
 }
 function closeMatch() {
-  if (M) { M.g3?.dispose(); clearInterval(M.timer); cancelAnimationFrame(M.raf); if (M.rec?.state === 'recording') M.rec.stop(); M = null; }
+  if (M) { closeEdit(); M.g3?.dispose(); clearInterval(M.timer); cancelAnimationFrame(M.raf); if (M.rec?.state === 'recording') M.rec.stop(); M = null; }
   audio?.close(); audio = null; window.speechSynthesis?.cancel();
   try { if (document.fullscreenElement) document.exitFullscreen(); screen.orientation?.unlock?.(); } catch (e) {}
   $('#match').hidden = true; $('#match').classList.remove('rot');
@@ -520,6 +520,8 @@ function stars(on) {
 }
 function panel() {
   const d = M.data, side = $('#mSide');
+  const live = d.status === 'live' && d.my && !M.ended; $('#bEdit').hidden = !live; $('#match').classList.toggle('livefs', d.status !== 'scheduled' && !M.ended);
+  if (!live && M.edit) closeEdit();
   if (side.contains(document.activeElement)) return;
   if (M.ended) {
     const s = d.stats, row = (l, a, b) => `<tr><td>${a}</td><th>${l}</th><td>${b}</td></tr>`;
@@ -544,9 +546,47 @@ async function matchAct(b) {
   if (a === 'sub') { await api('sub', {id:M.id, out:+$('#sOut').value, in:+$('#sIn').value}); document.activeElement.blur(); toast('تم التبديل'); return poll(); }
   if (a === 'tactic') { await api('match_tactic', {id:M.id, formation:$('#mForm').value, tactic:$('#mTac').value, pen:$('#mPen').value}); document.activeElement.blur(); toast('الخطة اتغيرت'); return poll(); }
   if (a === 'var') { const v = M.varBtn; if (!v) return; M.varBtn = null; (M.varUsed ||= new Set()).add(v.idx); try { await api('var', {id:M.id, idx:v.idx}); toast('🖥️ طلبت الفار من الحكم...'); poll(); } catch (er) { toast(er.message, true); } overlay(); return; }
+  if (a === 'edit') return openEdit();
+  if (a === 'eback') return closeEdit();
+  if (a === 'epick') { M.edit.sel = M.edit.sel === b.dataset.v ? null : b.dataset.v; return drawEdit(); }
+  if (a === 'ebench') {
+    if (!M.edit.sel) { toast('اختار لاعب من الملعب الأول'); return; }
+    await api('sub', {id:M.id, out:+M.edit.sel, in:+b.dataset.v}); toast('تم التبديل'); M.edit.sel = null; await poll(); return drawEdit();
+  }
+  if (a === 'esave') { await api('match_tactic', {id:M.id, formation:$('#eForm').value, tactic:$('#eTac').value, pen:$('#ePen').value}); toast('الخطة اتغيرت'); await poll(); return drawEdit(); }
   if (a === 'ht_go') { M.htHide = true; overlay(); return; }
   if (a === 'ht_edit') { M.htHide = true; overlay(); toast('عدّل التبديلات والخطة من اللوحة تحت'); return; }
   if (a === 'rec') record(b);
+}
+function mySideKey() {
+  const d = M.data, ids = new Set(d.my.on.map(p => p.id));
+  return d.sides && d.sides.h.on.some(x => ids.has(x)) ? 'h' : 'a';
+}
+function openEdit() {
+  if (!M.data?.my) return;
+  M.edit = {sel:null, until:Date.now() + 180000};
+  let el = $('#mEdit'); if (!el) { el = document.createElement('div'); el.id = 'mEdit'; $('#match').appendChild(el); }
+  el.hidden = false; drawEdit();
+  M.edit.iv = setInterval(() => { if (!M?.edit) return; const left = Math.ceil((M.edit.until - Date.now()) / 1000); const t = $('#eTimer'); if (t) t.textContent = left; if (left <= 0) { toast('خلص الوقت — رجعت للماتش'); closeEdit(); } }, 500);
+}
+function closeEdit() { if (M?.edit) { clearInterval(M.edit.iv); M.edit = null; } const el = $('#mEdit'); if (el) el.hidden = true; }
+function drawEdit() {
+  const d = M.data, el = $('#mEdit'); if (!el || !M.edit) return;
+  const k = mySideKey(), on = d.sides[k].on, shape = SHAPES[d.my.formation] || SHAPES['4-3-3'], byId = new Map([...d.my.on, ...d.my.bench].map(p => [p.id, p]));
+  const left = Math.max(0, Math.ceil((M.edit.until - Date.now()) / 1000));
+  const chips = on.map((id, i) => { const p = byId.get(id); if (!p || !shape[i]) return ''; const sel = M.edit.sel == id;
+    return `<button class="chip ${sel ? 'sel' : ''}" data-m="epick" data-v="${id}" style="left:${shape[i][1] * 100}%;top:${shape[i][2] * 100}%"><i>${shape[i][0]}</i><span>${esc(String(p.name).trim().split(/\s+/).slice(-1)[0])}</span></button>`; }).join('');
+  const keepF = $('#eForm')?.value, keepT = $('#eTac')?.value, keepP = $('#ePen')?.value;
+  el.innerHTML = `<div class="ehead"><button class="gold" data-m="eback">↩ رجوع للماتش</button><b>📋 التشكيلة</b><span class="etime">⏱️ <b id="eTimer">${left}</b> ث</span></div>
+    <div class="ebody"><div class="epitch"><div class="eline"></div><div class="ecirc"></div>${chips}</div>
+    <div class="ecol"><div class="mut">${M.edit.sel ? '👈 دلوقتي اختار البديل' : 'دوس على لاعب في الملعب، وبعدها على البديل'}</div>
+      <div class="ebench">${d.my.bench.map(p => `<button data-m="ebench" data-v="${p.id}" ${d.my.subs >= 5 ? 'disabled' : ''}><i>${p.pos}</i> ${esc(p.name)}</button>`).join('') || '<span class="mut">مفيش بدلاء</span>'}</div>
+      <div class="mut">التبديلات ${d.my.subs}/5</div>
+      <select id="eForm">${Object.keys(SHAPES).map(f => `<option ${f === d.my.formation ? 'selected' : ''}>${f}</option>`).join('')}</select>
+      <select id="eTac">${Object.entries(TACTICS).map(([kk, v]) => `<option value="${kk}" ${kk === d.my.tactic ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <select id="ePen"><option value="">🎯 منفذ الجزاء: تلقائي</option>${d.my.on.map(p => `<option value="${p.id}">🎯 ${esc(p.name)}</option>`).join('')}</select>
+      <button class="neon" data-m="esave">✅ تطبيق الخطة</button></div></div>`;
+  if (keepF) $('#eForm').value = keepF; if (keepT) $('#eTac').value = keepT; if (keepP) $('#ePen').value = keepP;
 }
 function record(btn) {
   if (M.rec?.state === 'recording') { M.rec.stop(); btn.textContent = '⏺️ تسجيل'; return; }
@@ -651,9 +691,12 @@ function movePlayers(dt, playing) {
       let u = p.bu + (b.u - .45) * .62 + (has ? .09 : -.09) + (has && M.counter?.s === p.s && p.bu > .3 ? .2 : 0);
       let v = p.bv + (b.v - .5) * (has ? .18 : .4);
       if (has) v += (p.bv - .5) * .18;                      // فتح الملعب في الهجوم
+      else { u -= .05; v = .5 + (p.bv - .5) * .64 + (b.v - .5) * .4; }      // تكتل دفاعي: خطوط قريبة ومضغوطة ناحية الكورة
+      if (!has && M.counter && M.counter.s !== p.s && p.bu < .62) u = Math.min(u, clamp(b.u - .07, .08, .72));   // رجوع سريع ورا الكورة وقت المرتدة
       u = clamp(u + Math.sin(M.T * .9 + p.seed) * .025, .08, has ? .91 : .8);
       v = clamp(v + Math.cos(M.T * .7 + p.seed * 2) * .025, .04, .96);
       t = at(p.s, u, v);
+      if (!has && M.counter && M.counter.s !== p.s) speed = 100;                        // قتال دفاعي وقت المرتدة
     }
     if (has && supp.includes(p) && !sc.free && !sc.pen) {                            // تحركات بدون كورة: مساندة للي معاه الكورة
       const i = supp.indexOf(p), fw = p.s === 'h' ? -1 : 1, lat = i === 0 ? -1 : i === 1 ? 1 : 0;
@@ -675,9 +718,9 @@ function movePlayers(dt, playing) {
       const idx = [...M.P.values()].filter(q => !q.gk && q !== sc.runner).indexOf(p), n = M.P.size - 3;
       t = at(sc.ev.s, .76, .06 + .88 * (idx / Math.max(1, n))); speed = 95;
     }
-    if (pressers.includes(p) && M.owner && !sc.free && !sc.pen) { t = {x:M.owner.x + (p === pressers[0] ? 9 : -26), y:M.owner.y + (p.s === 'h' ? 14 : -14)}; speed = M.counter && M.counter.s !== p.s && M.counter.press > 0 ? 108 : 76; }
+    if (pressers.includes(p) && M.owner && !sc.free && !sc.pen) { t = {x:M.owner.x + (p === pressers[0] ? 9 : -26), y:M.owner.y + (p.s === 'h' ? 14 : -14)}; speed = M.counter && M.counter.s !== p.s ? 112 : 92; }
     if (p === M.owner && !p.gk) {                           // المراوغة والتقدم بالكورة
-      const me = uv(p.s, p); t = at(p.s, clamp(me.u + (M.counter?.s === p.s ? .14 : .07), .05, .9), clamp(me.v + Math.sin(M.T * 2 + p.seed) * .05, .06, .94)); speed = M.counter?.s === p.s ? 84 : 46;
+      const me = uv(p.s, p); t = at(p.s, clamp(me.u + (M.counter?.s === p.s ? .14 : .07), .05, .9), clamp(me.v + Math.sin(M.T * 2 + p.seed) * .05, .06, .94)); speed = (M.counter?.s === p.s ? 84 : 46) + (dist(nearest(team(other(p.s)).filter(q => !q.gk), p) || p, p) < 55 ? 22 : 0);
     }
     if (M.flight?.to === p) { t = M.flight.end; speed = 125; }
     if (sc.runner === p) { t = sc.spot; speed = 140; }
@@ -685,7 +728,7 @@ function movePlayers(dt, playing) {
     if (sc.cheer && p.s === sc.cheer.s && !p.gk) { t = {x:sc.cheer.x + Math.cos(p.seed) * 40, y:sc.cheer.y + Math.sin(p.seed) * 40}; speed = 130; }
     if (p.dive > 0) { t = p.diveTo; speed = 260; p.dive -= dt; }
 
-    const dx = t.x - p.x, dy = t.y - p.y, len = Math.hypot(dx, dy) || 1, want = Math.min(speed, len * 3);
+    const dx = t.x - p.x, dy = t.y - p.y, len = Math.hypot(dx, dy) || 1, want = Math.min(speed * (p.dive > 0 ? 1 : .8), len * 3);
     const k = Math.min(1, dt * (p.dive > 0 ? 14 : 5));     // تسارع تدريجي
     p.vx += (dx / len * want - p.vx) * k; p.vy += (dy / len * want - p.vy) * k;
     p.x = clamp(p.x + p.vx * dt, 14, W - 14); p.y = clamp(p.y + p.vy * dt, 40, H - 14);
@@ -701,7 +744,7 @@ function movePlayers(dt, playing) {
 /* ---------- الكورة ---------- */
 function kick(end, opt = {}) {
   const from = {x:M.ball.x, y:M.ball.y}, len = dist(from, end);
-  M.flight = {from, end, t:0, dur:opt.dur || clamp(len / (opt.speed || 210), .3, 1.9), to:opt.to || null, arc:opt.arc ?? (len > 230 ? 34 : 0), shot:!!opt.shot, after:opt.after};
+  M.flight = {from, end, t:0, dur:opt.dur || clamp(len / ((opt.speed || 210) * .78), .4, 2.4), to:opt.to || null, arc:opt.arc ?? (len > 230 ? 34 : 0), shot:!!opt.shot, after:opt.after};
   M.owner = null;
 }
 function pass(to, opt = {}) {
@@ -711,7 +754,7 @@ function pass(to, opt = {}) {
 function give(p) {
   if (M.turn && M.poss !== p.s) M.counter = {s:p.s, t:6, press:2.5};
   M.turn = false;     // استخلاص الكورة = هجمة مرتدة + ضغط عكسي من الخصم
-  M.owner = p; M.poss = p.s; M.flight = null; M.hold = rnd(.8, 1.7);
+  M.owner = p; M.poss = p.s; M.flight = null; M.hold = rnd(1.1, 2.3);
 }
 function moveBall(dt) {
   const f = M.flight, b = M.ball;
@@ -733,10 +776,11 @@ function choosePass(from, towardU) {
   for (const m of team(from.s)) {
     if (m === from || m.gk && me.u > .3) continue;
     const q = uv(from.s, m), len = dist(from, m), open = Math.min(...foes.map(f => dist(f, m)), 120), fwd = q.u - me.u;
-    let sc = open * .9 + rnd(0, 70);
-    if (build) sc += fwd * 55 - Math.abs(len - 115) * .55 + (fwd < 0 && pressed ? 40 : 0);            // بناء من الخلف: تمريرات قصيرة وعرضية وللخلف تحت الضغط
+    let sc = open * .9 + rnd(0, 70) - Math.max(0, len - 190) * .7;                                   // الكرات الطويلة قليلة
+    if (fwd < -.02) sc -= pressed ? 25 : 120;                                                          // الرجوع للخلف للضرورة بس
+    if (build) sc += fwd * 120 - Math.abs(len - 115) * .55;            // بناء من الخلف: تمريرات قصيرة وعرضية وللخلف تحت الضغط
     else if (ctr) sc += fwd * 280 - Math.abs(len - 210) * .2;                                         // هجمة مرتدة: للأمام بسرعة
-    else sc += fwd * 150 - Math.abs(len - 160) * .35;
+    else sc += fwd * 200 - Math.abs(len - 150) * .35;
     if (towardU) sc -= Math.abs(q.u - towardU) * 90;
     if (sc > top) { top = sc; best = m; }
   }
@@ -784,20 +828,20 @@ function direct(dt) {
   if (sc.runner) M.script = {};
   M.hold -= dt;
   const foe = nearest(team(other(M.owner.s)), M.owner);
-  if (foe && !foe.gk && dist(foe, M.owner) < 21 && Math.random() < dt * 1.1) { M.script = {tackler:foe}; M.turn = true; setTimeout(() => { if (M && M.script?.tackler === foe) M.script = {}; }, 450); return give(foe); }     // قطع الكورة
+  if (foe && !foe.gk && dist(foe, M.owner) < 25 && Math.random() < dt * 1.5) { M.script = {tackler:foe}; M.turn = true; setTimeout(() => { if (M && M.script?.tackler === foe) M.script = {}; }, 450); return give(foe); }     // قطع الكورة
   if (M.hold > 0) return;
   const s0 = M.owner.s, me0 = uv(s0, M.owner);
-  if (!M.owner.gk && me0.u > .58 && (me0.v < .24 || me0.v > .76) && Math.random() < .6) {            // عرضية طويلة من الجنب
+  if (!M.owner.gk && me0.u > .58 && (me0.v < .24 || me0.v > .76) && Math.random() < .3) {            // عرضية طويلة من الجنب
     const box = team(s0).filter(p => !p.gk && p !== M.owner && uv(s0, p).u > .7 && Math.abs(uv(s0, p).v - .5) < .3);
     if (box.length) return pass(box[Math.floor(Math.random() * box.length)], {speed:240, arc:58});
   }
-  if (me0.u < .14 && Math.random() < .28) {                                                          // كرة طويلة من الحارس/المدافع
+  if (me0.u < .14 && Math.random() < .08) {                                                          // كرة طويلة من الحارس/المدافع
     const tg = team(s0).filter(p => !p.gk && uv(s0, p).u > .5); if (tg.length) return pass(tg[Math.floor(Math.random() * tg.length)], {speed:300, arc:60});
   }
   const to = choosePass(M.owner);
   if (!to) return;
   const mid = {x:(M.owner.x + to.x) / 2, y:(M.owner.y + to.y) / 2}, cut = nearest(team(other(M.owner.s)).filter(p => !p.gk), mid);
-  if (cut && dist(cut, mid) < 30 && Math.random() < .4) { M.turn = true; pass(cut, {speed:200}); }          // تمريرة مقطوعة
+  if (cut && dist(cut, mid) < 38 && Math.random() < .5) { M.turn = true; pass(cut, {speed:200}); }          // تمريرة مقطوعة
   else pass(to, {speed:dist(M.owner, to) > 230 ? 270 : 200});
 }
 function attack(e, left, dt) {
