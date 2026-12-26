@@ -8,16 +8,33 @@ const money = n => '$' + Number(n || 0).toLocaleString('en-US');
 const fmtTime = d => new Date(d).toLocaleString('ar-EG', {timeZone:'Africa/Cairo', weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'});
 const POS = {GK:'حارس',CB:'مدافع',LB:'ظهير أيسر',RB:'ظهير أيمن',CDM:'ارتكاز',CM:'وسط',CAM:'صانع ألعاب',RW:'جناح أيمن',LW:'جناح أيسر',ST:'مهاجم'};
 const TRAIN = {speed:'سرعة', shooting:'تسديد', defense:'دفاع', keeping:'حراسة'};
-const TACTICS = {balanced:'متوازن', attack:'هجومي', defend:'دفاعي', press:'ضغط عالي', counter:'هجمات مرتدة', possession:'استحواذ'};
+const TACTICS = {balanced:'متوازن', attack:'هجومي', defend:'دفاعي', press:'ضغط عالي', counter:'هجمات مرتدة', possession:'استحواذ', direct:'مباشر وكرات طولية', gegen:'ضغط عكسي'};
 const SKO = {speed:'السرعة', physical:'البدنية', passing:'التمرير', defense:'الدفاع', shooting:'التسديد', skill:'المهارة', pos:'التمركز'};
 const SKG = {feet:'القدمين', dive:'الارتماء', speed:'السرعة', physical:'البدنية', long:'الكرات البعيدة', pos:'التمركز'};
 const skillsOf = p => p.pos === 'GK' ? SKG : SKO;
 const tOf = m => m * MPS + (m > 45 ? 50 : 0);
 const minOf = t => t <= 45 * MPS ? Math.floor(t / MPS) : t < 45 * MPS + 50 ? 45 : 45 + Math.floor((t - 45 * MPS - 50) / MPS);
 const SHAPES = {
-  '4-3-3':[['GK',.06,.5],['LB',.24,.12],['CB',.19,.37],['CB',.19,.63],['RB',.24,.88],['CM',.47,.26],['CDM',.37,.5],['CM',.47,.74],['LW',.73,.15],['ST',.8,.5],['RW',.73,.85]],
-  '4-4-2':[['GK',.06,.5],['LB',.24,.12],['CB',.19,.37],['CB',.19,.63],['RB',.24,.88],['LW',.5,.12],['CM',.45,.38],['CM',.45,.62],['RW',.5,.88],['ST',.76,.37],['ST',.76,.63]],
-  '3-5-2':[['GK',.06,.5],['CB',.19,.25],['CB',.17,.5],['CB',.19,.75],['LB',.45,.09],['CDM',.36,.5],['CAM',.6,.5],['CM',.47,.29],['RB',.45,.91],['ST',.78,.36],['ST',.78,.64]]
+  '4-3-3':[['GK',0.06,0.50],['LB',0.19,0.10],['CB',0.19,0.37],['CB',0.19,0.63],['RB',0.19,0.90],['CM',0.50,0.10],['CDM',0.50,0.50],['CM',0.50,0.90],['LW',0.80,0.10],['ST',0.80,0.50],['RW',0.80,0.90]],
+  '4-2-3-1':[['GK',0.06,0.50],['LB',0.19,0.10],['CB',0.19,0.37],['CB',0.19,0.63],['RB',0.19,0.90],['CDM',0.39,0.35],['CDM',0.39,0.65],['LW',0.60,0.10],['CAM',0.60,0.50],['RW',0.60,0.90],['ST',0.80,0.50]],
+  '4-4-2':[['GK',0.06,0.50],['LB',0.19,0.10],['CB',0.19,0.37],['CB',0.19,0.63],['RB',0.19,0.90],['LW',0.50,0.10],['CM',0.50,0.37],['CM',0.50,0.63],['RW',0.50,0.90],['ST',0.80,0.35],['ST',0.80,0.65]],
+  '4-1-2-1-2':[['GK',0.06,0.50],['LB',0.19,0.10],['CB',0.19,0.37],['CB',0.19,0.63],['RB',0.19,0.90],['CDM',0.34,0.50],['CM',0.50,0.35],['CM',0.50,0.65],['CAM',0.65,0.50],['ST',0.80,0.35],['ST',0.80,0.65]],
+  '4-3-1-2':[['GK',0.06,0.50],['LB',0.19,0.10],['CB',0.19,0.37],['CB',0.19,0.63],['RB',0.19,0.90],['CM',0.39,0.10],['CM',0.39,0.50],['CM',0.39,0.90],['CAM',0.60,0.50],['ST',0.80,0.35],['ST',0.80,0.65]],
+  '4-4-1-1':[['GK',0.06,0.50],['LB',0.19,0.10],['CB',0.19,0.37],['CB',0.19,0.63],['RB',0.19,0.90],['LW',0.39,0.10],['CM',0.39,0.37],['CM',0.39,0.63],['RW',0.39,0.90],['CAM',0.60,0.50],['ST',0.80,0.50]],
+  '3-4-3':[['GK',0.06,0.50],['CB',0.19,0.10],['CB',0.19,0.50],['CB',0.19,0.90],['LB',0.50,0.10],['CM',0.50,0.37],['CM',0.50,0.63],['RB',0.50,0.90],['LW',0.80,0.10],['ST',0.80,0.50],['RW',0.80,0.90]],
+  '3-4-2-1':[['GK',0.06,0.50],['CB',0.19,0.10],['CB',0.19,0.50],['CB',0.19,0.90],['LB',0.39,0.10],['CM',0.39,0.37],['CM',0.39,0.63],['RB',0.39,0.90],['CAM',0.60,0.35],['CAM',0.60,0.65],['ST',0.80,0.50]],
+  '4-3-2-1':[['GK',0.06,0.50],['LB',0.19,0.10],['CB',0.19,0.37],['CB',0.19,0.63],['RB',0.19,0.90],['CM',0.39,0.10],['CM',0.39,0.50],['CM',0.39,0.90],['CAM',0.60,0.35],['CAM',0.60,0.65],['ST',0.80,0.50]],
+  '4-1-3-2':[['GK',0.06,0.50],['LB',0.19,0.10],['CB',0.19,0.37],['CB',0.19,0.63],['RB',0.19,0.90],['CDM',0.39,0.50],['LW',0.60,0.10],['CM',0.60,0.50],['RW',0.60,0.90],['ST',0.80,0.35],['ST',0.80,0.65]],
+  '3-2-4-1':[['GK',0.06,0.50],['CB',0.19,0.10],['CB',0.19,0.50],['CB',0.19,0.90],['CDM',0.39,0.35],['CDM',0.39,0.65],['LW',0.60,0.10],['CAM',0.60,0.37],['CAM',0.60,0.63],['RW',0.60,0.90],['ST',0.80,0.50]],
+  '4-2-4':[['GK',0.06,0.50],['LB',0.19,0.10],['CB',0.19,0.37],['CB',0.19,0.63],['RB',0.19,0.90],['CM',0.50,0.35],['CM',0.50,0.65],['LW',0.80,0.10],['ST',0.80,0.37],['ST',0.80,0.63],['RW',0.80,0.90]],
+  '3-5-2':[['GK',0.06,0.50],['CB',0.19,0.10],['CB',0.19,0.50],['CB',0.19,0.90],['LB',0.50,0.10],['CDM',0.50,0.30],['CAM',0.50,0.50],['CM',0.50,0.70],['RB',0.50,0.90],['ST',0.80,0.35],['ST',0.80,0.65]],
+  '5-3-2':[['GK',0.06,0.50],['LB',0.19,0.10],['CB',0.19,0.30],['CB',0.19,0.50],['CB',0.19,0.70],['RB',0.19,0.90],['CM',0.50,0.10],['CDM',0.50,0.50],['CM',0.50,0.90],['ST',0.80,0.35],['ST',0.80,0.65]],
+  '5-4-1':[['GK',0.06,0.50],['LB',0.19,0.10],['CB',0.19,0.30],['CB',0.19,0.50],['CB',0.19,0.70],['RB',0.19,0.90],['LW',0.50,0.10],['CM',0.50,0.37],['CM',0.50,0.63],['RW',0.50,0.90],['ST',0.80,0.50]],
+  '4-5-1':[['GK',0.06,0.50],['LB',0.19,0.10],['CB',0.19,0.37],['CB',0.19,0.63],['RB',0.19,0.90],['LW',0.50,0.10],['CM',0.50,0.30],['CDM',0.50,0.50],['CM',0.50,0.70],['RW',0.50,0.90],['ST',0.80,0.50]],
+  '4-1-4-1':[['GK',0.06,0.50],['LB',0.19,0.10],['CB',0.19,0.37],['CB',0.19,0.63],['RB',0.19,0.90],['CDM',0.39,0.50],['LW',0.60,0.10],['CM',0.60,0.37],['CM',0.60,0.63],['RW',0.60,0.90],['ST',0.80,0.50]],
+  '3-6-1':[['GK',0.06,0.50],['CB',0.19,0.10],['CB',0.19,0.50],['CB',0.19,0.90],['LW',0.50,0.10],['CM',0.50,0.26],['CDM',0.50,0.42],['CAM',0.50,0.58],['CM',0.50,0.74],['RW',0.50,0.90],['ST',0.80,0.50]],
+  '3-2-2-3':[['GK',0.06,0.50],['CB',0.19,0.10],['CB',0.19,0.50],['CB',0.19,0.90],['CDM',0.39,0.35],['CDM',0.39,0.65],['CAM',0.60,0.35],['CAM',0.60,0.65],['LW',0.80,0.10],['ST',0.80,0.50],['RW',0.80,0.90]],
+  '2-3-5':[['GK',0.06,0.50],['CB',0.19,0.35],['CB',0.19,0.65],['CM',0.50,0.10],['CDM',0.50,0.50],['CM',0.50,0.90],['LW',0.80,0.10],['ST',0.80,0.30],['CAM',0.80,0.50],['ST',0.80,0.70],['RW',0.80,0.90]],
 };
 let BASE = new Map(PLAYERS_DB.map(r => [r[0], r])), baseSeed;
 const setBase = () => { const sd = S?.world?.seed || 0; if (sd === baseSeed) return; baseSeed = sd; BASE = new Map((sd && window.genPlayers ? genPlayers(sd) : PLAYERS_DB).map(r => [r[0], r])); };
@@ -238,6 +255,7 @@ const PAGES = {
   settings() {
     return `<h2>الإعدادات</h2><div class="card row">${logo(LOGOS[S.team.id], 1)}<button data-act="logoChange">تغيير الشعار</button></div>
       <div class="card row"><button data-act="notif">🔔 تفعيل الإشعارات</button><button data-act="sound">${store.get('mute') ? '🔇 الصوت مقفول' : '🔊 الصوت شغال'}</button></div>
+      <div class="card row"><b>🏆 بطولات عالمي (أدمن العالم — حد أقصى 5)</b><button class="gold" data-act="ownerComps">إدارة بطولاتي</button></div>
       <div class="card row"><b>🎽 أطقم النادي (3D)</b><button class="gold" data-act="kit">تصميم الأطقم</button></div>
       <div class="card row"><b>🌐 اللغة / Language</b><button class="${LANG === 'ar' ? 'neon' : ''}" data-act="lang" data-v="ar">عربي</button><button class="${LANG === 'en' ? 'neon' : ''}" data-act="lang" data-v="en">English</button></div>
       <div class="card"><p class="mut">بعد تسجيل الخروج الكود يبقى متاح لحد تاني.</p><button class="danger" data-act="logout">تسجيل خروج</button></div>`;
@@ -303,12 +321,26 @@ const ACT = {
   async skills(el) { await openSkills(+el.dataset.id); },
   async createPlayer() {
     const f = await ask('اصنع لاعب — كل نقطة طاقة بـ 50,000$', [{name:'name', label:'اسم اللاعب'}, {name:'nat', label:'الجنسية', value:'مصر'},
-      {name:'pos', label:'المركز', options:Object.entries(POS)}, {name:'rating', label:'الطاقة (60 لـ 95)', type:'number', value:70}], 'التالي');
+      {name:'pos', label:'المركز', options:Object.entries(POS)}, {name:'rating', label:'الطاقة (60 لـ 95)', type:'number', value:70},
+      {name:'skin', label:'لون البشرة', options:[[0,'فاتح جداً'],[1,'فاتح'],[2,'قمحي'],[3,'سمرة'],[4,'أسمر'],[5,'داكن']]},
+      {name:'hair', label:'قصة الشعر', options:[[0,'حليق'],[1,'قصير'],[2,'كاب/أفرو'],[3,'كيرلي'],[4,'منتصب'],[5,'طويل'],[6,'كعكة'],[7,'غرّة'],[8,'موهوك']]},
+      {name:'hc', label:'لون الشعر', options:[[0,'أسود'],[1,'بني غامق'],[2,'بني'],[3,'أشقر'],[4,'أحمر'],[5,'رمادي']]},
+      {name:'beard', label:'دقن', options:[[0,'بدون'],[1,'بدقن']]}], 'التالي');
     if (!f) return;
     const r = +f.rating;
     if (!Number.isInteger(r) || r < 60 || r > 95) return toast('الطاقة من 60 لـ 95', true);
     if (!await ask(`${f.name}: طاقة ${r} بسعر ${money(r * 50000)}`, [], 'ادفع واصنع')) return;
-    await api('create_player', {name:f.name, nat:f.nat, pos:f.pos, rating:r}); marketCache = null; await reload('اللاعب انضم لفريقك ⭐');
+    await api('create_player', {name:f.name, nat:f.nat, pos:f.pos, rating:r, look:{skin:+f.skin, hair:+f.hair, hc:+f.hc, beard:+f.beard}}); marketCache = null; await reload('اللاعب انضم لفريقك ⭐');
+  },
+  async ownerComps() {
+    const m = await api('w_mycomps'), cs = (await api('comps')).comps;
+    const f = await ask(`بطولات العالم ${m.n}/${m.max}`, [{name:'do', label:'عايز تعمل إيه؟', options:[['add','بطولة جديدة'],['start','ابدأ بطولة'],['del','احذف بطولة']]},
+      {name:'comp', label:'البطولة (للبدء/الحذف)', options:[['', '—'], ...cs.map(c => [c.id, c.name])]}, {name:'name', label:'اسم البطولة الجديدة'}, {name:'type', label:'النظام', options:[['league','دوري'],['cup','كأس'],['groups','مجموعات']]},
+      {name:'size', label:'عدد الفرق', type:'number', value:8}, {name:'legs', label:'ذهاب وإياب؟', options:[[1,'دور واحد'],[2,'دورين']]}, {name:'password', label:'باسورد البطولة'}, {name:'prize', label:'الجايزة $', type:'number', value:1000000}], 'تنفيذ');
+    if (!f) return;
+    if (f.do === 'add') await api('w_comp_add', {name:f.name, type:f.type, size:+f.size, legs:+f.legs, password:f.password, prize:+f.prize, start_date:new Date().toISOString().slice(0, 10)});
+    else { if (!f.comp) return toast('اختار البطولة', true); await api(f.do === 'start' ? 'w_comp_start' : 'w_comp_del', {id:+f.comp}); }
+    window.CL = null; await reload('تمام ✅');
   },
   code: enterCode, myteam: () => token ? enter() : newClub(),
   match: el => openMatch(+el.dataset.id),
@@ -591,7 +623,8 @@ function syncPlayers() {
       alive.add(key);
       let p = M.P.get(key);
       if (!p) { const start = M.P.size >= 20 ? {x:F.x - 10, y:H / 2} : at(s, shape[i][1] * .5, shape[i][2]); p = {key, s, num, ...start, vx:0, vy:0, dive:0, seed:Math.random() * 9}; M.P.set(key, p); }
-      Object.assign(p, {role:shape[i][0], bu:shape[i][1], bv:shape[i][2], gk:i === 0});
+      const inf = d.pl?.[pid] || d.pl?.[String(pid)];
+      Object.assign(p, {role:shape[i][0], bu:shape[i][1], bv:shape[i][2], gk:i === 0, pid, info:inf, nm:inf ? String(inf.n).trim().split(/\s+/).slice(-1)[0] : ''});
     });
   }
   for (const k of [...M.P.keys()]) if (!alive.has(k)) { M.P.delete(k); if (M.owner?.key === k) M.owner = null; }
