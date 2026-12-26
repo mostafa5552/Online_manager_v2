@@ -154,7 +154,7 @@
       const ring = new T.Mesh(new T.RingGeometry(.52, .64, 20), new T.MeshBasicMaterial({color:0x22f5d4, transparent:true, opacity:.9, side:T.DoubleSide})); ring.rotation.x = -Math.PI / 2; ring.position.y = .04; ring.visible = false; g.add(ring);
       let tag = null;
       if (p.nm) { tag = new T.Sprite(new T.SpriteMaterial({map:this.nameTag(window.T ? window.T(p.nm) : p.nm, p.s === 'h' ? 'rgba(200,16,46,.92)' : 'rgba(31,41,55,.92)'), transparent:true, depthTest:false})); tag.scale.set(1.5, .375, 1); tag.position.y = 2.3; tag.renderOrder = 9; g.add(tag); }
-      g.scale.setScalar(1.35); this.scene.add(g); return {g, ...parts, ring, tag, ph:p.seed * 6, yaw:p.s === 'h' ? 0 : Math.PI, num:p.num, kit:this.kitKey, nm:p.nm || '', pid:p.pid || 0};
+      g.scale.setScalar(1.1); this.scene.add(g); return {g, ...parts, ring, tag, ph:p.seed * 6, yaw:p.s === 'h' ? 0 : Math.PI, num:p.num, kit:this.kitKey, nm:p.nm || '', pid:p.pid || 0};
     }
     setCam(m) { this.camMode = m; this.curMode = null; }
     // ---------- كل فريم ----------
