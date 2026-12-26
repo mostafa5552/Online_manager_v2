@@ -53,4 +53,13 @@
       .observe(document.body, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:['placeholder', 'title']});
   };
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+
+  Object.assign(UI, {
+  'مباشر وكرات طولية':'Direct long balls','ضغط عكسي':'Gegenpressing','لون البشرة':'Skin tone','قصة الشعر':'Hairstyle','لون الشعر':'Hair color','دقن':'Beard','بدون':'None','بدقن':'Bearded',
+  'فاتح جداً':'Very light','فاتح':'Light','قمحي':'Wheat','سمرة':'Tan','أسمر':'Brown','داكن':'Dark','حليق':'Shaved','قصير':'Short','كاب/أفرو':'Afro','كيرلي':'Curly','منتصب':'Spiky','طويل':'Long','كعكة':'Bun','غرّة':'Fringe','موهوك':'Mohawk',
+  'أسود':'Black','بني غامق':'Dark brown','بني':'Brown hair','أشقر':'Blonde','أحمر':'Red','رمادي':'Grey',
+  '🏆 بطولات عالمي (أدمن العالم — حد أقصى 5)':'🏆 My world tournaments (world admin — max 5)','إدارة بطولاتي':'Manage tournaments','عايز تعمل إيه؟':'What do you want to do?','بطولة جديدة':'New tournament','ابدأ بطولة':'Start tournament','احذف بطولة':'Delete tournament','تنفيذ':'Run',
+  'الأدمن بتاع العالم بس اللي يقدر يعمل بطولات':'Only the world admin can create tournaments','وصلت للحد الأقصى: 5 بطولات':'Limit reached: 5 tournaments','الفريق ممكن يكون فيه لاعبين بس فوق 93':'A team can have only 2 players rated above 93'
+});
 })();
+

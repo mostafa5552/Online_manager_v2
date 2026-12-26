@@ -95,28 +95,66 @@
       if (!this.numTex.has(key)) { const T = this.T, c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.font = 'bold 46px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = dark ? '#111' : '#fff'; g.fillText(n, 32, 34); this.numTex.set(key, new T.CanvasTexture(c)); }
       return this.numTex.get(key);
     }
+    nameTag(txt, col) {
+      const key = txt + col; this.tagTex = this.tagTex || new Map(); let t = this.tagTex.get(key);
+      if (!t) {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+        x.font = 'bold 30px Cairo, Arial, sans-serif'; const w = Math.min(244, x.measureText(txt).width + 30);
+        x.fillStyle = col; x.strokeStyle = '#ffffff'; x.lineWidth = 3; x.beginPath(); x.roundRect ? x.roundRect(128 - w / 2, 8, w, 48, 14) : x.rect(128 - w / 2, 8, w, 48); x.fill(); x.stroke();
+        x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 128, 33, 230);
+        t = new this.T.CanvasTexture(c); this.tagTex.set(key, t);
+      }
+      return t;
+    }
     makeFigure(p) {
-      const T = this.T, home = p.s === 'h', gk = p.gk;
+      const T = this.T, gk = p.gk;
       const kit0 = (this.kits || window.kitsFor({}))[p.s], hx = c => parseInt(c.slice(1), 16);
       const kit = gk ? (kit0.gk || {shirt:'#10b981', shirt2:'#065f46', shorts:'#222222', socks:'#10b981', pattern:'plain'}) : kit0;
       const shirt = hx(kit.shirt), shorts = hx(kit.shorts), socks = hx(kit.socks);
       if (!this.kitTex) this.kitTex = {};
-      const kk = p.s + (gk ? 'g' : '') + JSON.stringify(kit); let shirtMat = null;
-      { if (!this.kitTex[kk]) { const c = document.createElement('canvas'); c.width = c.height = 128; drawKitPattern(c.getContext('2d'), 128, 128, kit); this.kitTex[kk] = new T.CanvasTexture(c); } shirtMat = new T.MeshLambertMaterial({map:this.kitTex[kk]}); }
-      const skinTones = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0x5c3a1e], skin = skinTones[Math.floor(p.seed * 7) % 5], hair = [0x111111, 0x2b1a0e, 0x5a3a1a, 0x111111][Math.floor(p.seed * 3) % 4];
+      const kk = p.s + (gk ? 'g' : '') + JSON.stringify(kit);
+      if (!this.kitTex[kk]) { const c = document.createElement('canvas'); c.width = c.height = 128; drawKitPattern(c.getContext('2d'), 128, 128, kit); this.kitTex[kk] = new T.CanvasTexture(c); }
+      const shirtMat = new T.MeshLambertMaterial({map:this.kitTex[kk]});
+      const L = window.lookFor(p.info, p.pid), SK = [0xf6d3b3, 0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0x4a2c17], HC = [0x111111, 0x2b1a0e, 0x5a3a1a, 0xd9b45a, 0xb5561f, 0x9a9a9a];
+      const skin = SK[L.skin], hair = HC[L.hc];
       const mat = c => new T.MeshLambertMaterial({color:c}), g = new T.Group(), body = new T.Group(); g.add(body);
-      const torso = new T.Mesh(new T.CylinderGeometry(.24, .19, .62, 14), shirtMat || mat(shirt)); torso.position.y = 1.2; body.add(torso);
-      const hips = new T.Mesh(new T.CylinderGeometry(.2, .21, .26, 10), mat(shorts)); hips.position.y = .86; body.add(hips);
-      const head = new T.Mesh(new T.SphereGeometry(.125, 12, 10), mat(skin)); head.position.y = 1.67; body.add(head);
-      const cap = new T.Mesh(new T.SphereGeometry(.13, 12, 8, 0, Math.PI * 2, 0, Math.PI * .55), mat(hair)); cap.position.y = 1.69; body.add(cap);
-      const neck = new T.Mesh(new T.CylinderGeometry(.05, .06, .1, 6), mat(skin)); neck.position.y = 1.56; body.add(neck);
-      const arm = x => { const a = new T.Group(); a.position.set(x, 1.45, 0); const upper = new T.Mesh(new T.CylinderGeometry(.055, .05, .58, 6), mat(gk ? shirt : shirt)); upper.position.y = -.29; a.add(upper); const hand = new T.Mesh(new T.SphereGeometry(.06, 6, 6), mat(gk ? 0xffd400 : skin)); hand.position.y = -.6; a.add(hand); body.add(a); return a; };
-      const leg = x => { const l = new T.Group(); l.position.set(x, .8, 0); const th = new T.Mesh(new T.CylinderGeometry(.095, .08, .42, 8), mat(shorts)); th.position.y = -.2; l.add(th); const sh = new T.Mesh(new T.CylinderGeometry(.065, .055, .44, 8), mat(socks)); sh.position.y = -.6; l.add(sh); const boot = new T.Mesh(new T.BoxGeometry(.11, .07, .26), mat(0x111111)); boot.position.set(0, -.84, .05); l.add(boot); body.add(l); return l; };
-      const parts = {body, armL:arm(-.3), armR:arm(.3), legL:leg(-.11), legR:leg(.11)};
-      const num = new T.Mesh(new T.PlaneGeometry(.3, .3), new T.MeshBasicMaterial({map:this.numTexture(p.num, luma(kit.shirt) > 150), transparent:true})); num.position.set(0, 1.22, -.2); num.rotation.y = Math.PI; body.add(num);
-      const shadow = new T.Mesh(new T.CircleGeometry(.42, 12), new T.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.32})); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .02; g.add(shadow);
-      const ring = new T.Mesh(new T.RingGeometry(.5, .62, 20), new T.MeshBasicMaterial({color:0x22f5d4, transparent:true, opacity:.9, side:T.DoubleSide})); ring.rotation.x = -Math.PI / 2; ring.position.y = .04; ring.visible = false; g.add(ring);
-      g.scale.setScalar(1.5); this.scene.add(g); return {g, ...parts, ring, ph:p.seed * 6, yaw:p.s === 'h' ? 0 : Math.PI, num:p.num, kit:this.kitKey};
+      const add = (geo, m, x, y, z, par) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); (par || body).add(o); return o; };
+      // جسم صغير مدوّر + حزام أسود زي الشخصيات الكرتونية
+      add(new T.CylinderGeometry(.27, .24, .46, 16), shirtMat, 0, .9, 0);
+      add(new T.CylinderGeometry(.255, .255, .07, 16), mat(0x111111), 0, .72, 0);
+      add(new T.CylinderGeometry(.24, .26, .24, 14), mat(shorts), 0, .58, 0);
+      // رأس كبير
+      const HY = 1.5, HR = .4;
+      const head = add(new T.SphereGeometry(HR, 20, 16), mat(skin), 0, HY, 0); head.scale.set(1, .96, .95);
+      const eye = sx => { add(new T.SphereGeometry(.1, 12, 10), mat(0xffffff), sx * .15, HY + .04, .33); add(new T.SphereGeometry(.052, 10, 8), mat(0x111111), sx * .15, HY + .03, .415); add(new T.SphereGeometry(.018, 6, 6), mat(0xffffff), sx * .15 + .015, HY + .05, .455); };
+      eye(-1); eye(1);
+      add(new T.SphereGeometry(.05, 8, 6), mat(SK[Math.min(5, L.skin + 1)]), 0, HY - .06, .385);                                 // أنف
+      const mouth = add(new T.TorusGeometry(.085, .014, 6, 12, Math.PI), mat(0x5a1a1a), 0, HY - .17, .36); mouth.rotation.z = Math.PI;      // ابتسامة
+      add(new T.SphereGeometry(.07, 8, 6), mat(skin), -HR + .01, HY, 0).scale.set(.6, 1, 1); add(new T.SphereGeometry(.07, 8, 6), mat(skin), HR - .01, HY, 0).scale.set(.6, 1, 1);   // ودان
+      if (L.beard) { const b = add(new T.SphereGeometry(HR + .015, 18, 10, 0, Math.PI * 2, Math.PI * .56, Math.PI * .44), mat(hair), 0, HY, .01); b.scale.set(1, .96, .95); }
+      // قصّة الشعر
+      const H = L.hair, hm = mat(hair);
+      if (H === 1 || H === 5 || H === 6 || H === 7) { const cap = add(new T.SphereGeometry(HR + .03, 18, 10, 0, Math.PI * 2, 0, Math.PI * .5), hm, 0, HY + .04, -.03); cap.rotation.x = -.18; }
+      if (H === 2) add(new T.SphereGeometry(HR + .16, 14, 12), hm, 0, HY + .12, -.08);
+      if (H === 3) for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; add(new T.SphereGeometry(.15, 8, 6), hm, Math.cos(a) * .22, HY + .32 + (i % 2) * .04, Math.sin(a) * .2 - .04); }
+      if (H === 3) add(new T.SphereGeometry(.2, 8, 6), hm, 0, HY + .38, -.03);
+      if (H === 4) for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, c = add(new T.ConeGeometry(.08, .26, 6), hm, Math.cos(a) * .2, HY + .4, Math.sin(a) * .18 - .03); c.rotation.set(Math.sin(a) * .5, 0, -Math.cos(a) * .5); }
+      if (H === 5) add(new T.BoxGeometry(.62, .55, .14), hm, 0, HY - .12, -.3);
+      if (H === 6) add(new T.SphereGeometry(.15, 10, 8), hm, 0, HY + .52, -.08);
+      if (H === 7) add(new T.BoxGeometry(.5, .09, .1), hm, -.06, HY + .3, .3);
+      if (H === 8) add(new T.BoxGeometry(.09, .2, .6), hm, 0, HY + .42, -.02);
+      // دراعات + إيدين
+      const arm = x => { const a = new T.Group(); a.position.set(x, 1.04, 0); add(new T.CylinderGeometry(.07, .06, .3, 8), shirtMat, 0, -.15, 0, a); add(new T.SphereGeometry(.085, 10, 8), mat(gk ? 0xffe14d : skin), 0, -.33, 0, a); body.add(a); return a; };
+      // رجلين قصيرة + شراب + حذاء ملوّن
+      const dark = luma(kit.shirt) < 90, boot = dark ? 0xff7a1a : 0xf5f5f5;
+      const leg = x => { const l = new T.Group(); l.position.set(x, .46, 0); add(new T.CylinderGeometry(.1, .09, .16, 8), mat(shorts), 0, -.04, 0, l); add(new T.CylinderGeometry(.075, .07, .26, 8), mat(socks), 0, -.2, 0, l); const b = add(new T.SphereGeometry(.12, 10, 8), mat(boot), 0, -.36, .05, l); b.scale.set(.95, .62, 1.45); body.add(l); return l; };
+      const parts = {body, armL:arm(-.34), armR:arm(.34), legL:leg(-.13), legR:leg(.13)};
+      const num = new T.Mesh(new T.PlaneGeometry(.3, .3), new T.MeshBasicMaterial({map:this.numTexture(p.num, luma(kit.shirt) > 150), transparent:true})); num.position.set(0, .92, -.26); num.rotation.y = Math.PI; body.add(num);
+      const shadow = new T.Mesh(new T.CircleGeometry(.45, 12), new T.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.32})); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .02; g.add(shadow);
+      const ring = new T.Mesh(new T.RingGeometry(.52, .64, 20), new T.MeshBasicMaterial({color:0x22f5d4, transparent:true, opacity:.9, side:T.DoubleSide})); ring.rotation.x = -Math.PI / 2; ring.position.y = .04; ring.visible = false; g.add(ring);
+      let tag = null;
+      if (p.nm) { tag = new T.Sprite(new T.SpriteMaterial({map:this.nameTag(window.T ? window.T(p.nm) : p.nm, p.s === 'h' ? 'rgba(200,16,46,.92)' : 'rgba(31,41,55,.92)'), transparent:true, depthTest:false})); tag.scale.set(1.5, .375, 1); tag.position.y = 2.3; tag.renderOrder = 9; g.add(tag); }
+      g.scale.setScalar(1.35); this.scene.add(g); return {g, ...parts, ring, tag, ph:p.seed * 6, yaw:p.s === 'h' ? 0 : Math.PI, num:p.num, kit:this.kitKey, nm:p.nm || '', pid:p.pid || 0};
     }
     setCam(m) { this.camMode = m; this.curMode = null; }
     // ---------- كل فريم ----------
@@ -126,7 +164,7 @@
       // مسح اللي خرج
       for (const [key, f] of this.figs) if (!P.has(key)) { this.scene.remove(f.g); this.figs.delete(key); }
       for (const [key, p] of P) {
-        let f = this.figs.get(key); if (!f || f.num !== p.num || f.kit !== this.kitKey) { if (f) this.scene.remove(f.g); f = this.makeFigure(p); this.figs.set(key, f); }
+        let f = this.figs.get(key); if (!f || f.num !== p.num || f.kit !== this.kitKey || f.nm !== (p.nm || '') || f.pid !== (p.pid || 0)) { if (f) this.scene.remove(f.g); f = this.makeFigure(p); this.figs.set(key, f); }
         const sp = Math.hypot(p.vx, p.vy) * k, tx = wx(p.x), tz = wz(p.y);
         f.g.position.set(tx, 0, tz);
         // الاتجاه: ناحية الحركة، أو ناحية الكورة لو واقف
@@ -202,6 +240,22 @@
       k[s] = {...k[s], gk:g};
     }
     return k;
+  };
+
+  // شكل اللاعب: لو متحدد من السيرفر نستخدمه، وإلا عشوائي ثابت حسب الجنسية
+  window.lookFor = (info, pid) => {
+    if (info && info.l && info.l.skin !== undefined) return info.l;
+    const nat = (info && info.nat) || 'مصر', id = pid || 1;
+    let h = (id * 2654435761) >>> 0; const rnd = () => { h = (Math.imul(h ^ (h >>> 15), 2246822519) + 374761393) >>> 0; return h / 4294967296; };
+    const pick = w => { let t = rnd() * w.reduce((a, b) => a + b, 0), i = 0; for (; i < w.length - 1; i++) { t -= w[i]; if (t < 0) break; } return i; };
+    const AF = ['نيجيريا', 'السنغال', 'الكاميرون', 'غانا', 'كوت ديفوار', 'مالي', 'الجابون', 'جنوب أفريقيا', 'الكونغو', 'غينيا'];
+    const EU = ['فرنسا', 'ألمانيا', 'إسبانيا', 'إيطاليا', 'إنجلترا', 'هولندا', 'بلجيكا', 'البرتغال', 'كرواتيا', 'صربيا', 'بولندا', 'السويد', 'الدنمارك', 'سويسرا', 'تركيا', 'روسيا', 'أوكرانيا', 'النرويج', 'اسكتلندا', 'ويلز'];
+    const SA = ['البرازيل', 'الأرجنتين', 'أوروغواي', 'كولومبيا', 'تشيلي', 'المكسيك', 'الإكوادور', 'باراغواي', 'بيرو', 'فنزويلا'];
+    const g = AF.includes(nat) ? 'af' : EU.includes(nat) ? 'eu' : SA.includes(nat) ? 'sa' : 'ar';
+    const skin = g === 'af' ? [0, 0, 0, 1, 4, 5][pick([0, 0, 0, 5, 40, 55]) ] : g === 'eu' ? pick([45, 42, 10, 3, 0, 0]) : g === 'sa' ? pick([0, 15, 35, 35, 15, 0]) : pick([0, 12, 40, 36, 12, 0]);
+    const hair = g === 'af' ? [0, 1, 2, 3, 8][pick([10, 30, 25, 25, 10])] : [0, 1, 1, 1, 3, 4, 5, 6, 7, 8][pick([4, 20, 15, 15, 10, 8, 4, 4, 14, 6])];
+    const hc = g === 'eu' ? pick([25, 25, 20, 20, 7, 3]) : g === 'af' ? pick([85, 12, 3, 0, 0, 0]) : pick([55, 28, 14, 2, 1, 0]);
+    return {skin, hair, hc, beard: rnd() < (g === 'ar' ? .4 : g === 'af' ? .2 : .25) ? 1 : 0};
   };
   window.drawKitPattern = (g, w, h, k) => {
     g.fillStyle = k.shirt; g.fillRect(0, 0, w, h); g.fillStyle = k.shirt2;
